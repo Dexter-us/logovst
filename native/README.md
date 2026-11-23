@@ -123,6 +123,11 @@ embed the full FMSLogo evaluator. The separate FMSLogo-based Windows CLI target
 evaluates original Logo scripts; the CMake `logo-midi` prototype exports its
 supported turtle subset as SVG.
 
+Open [`help.html`](help.html) for a standalone guide to the supported music and
+graphics commands, Logo language features, CLI usage, and example scripts. The
+Windows package includes this help page beside the executable and `examples`
+folder.
+
 The editor's Load and Save buttons use native `.lgo` file dialogs. When an
 `examples` folder is available from the DAW's working directory, it is used as
 the initial location; otherwise the dialog can browse to the folder beside the

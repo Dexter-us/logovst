@@ -85,6 +85,8 @@ jobs:
           $examples = Join-Path $stage "examples"
           New-Item -ItemType Directory -Path $examples -Force | Out-Null
           Copy-Item -Path "native\examples\*" -Destination $examples -Recurse
+          Copy-Item -LiteralPath "native\help.html" `
+            -Destination (Join-Path $stage "help.html")
           Copy-Item -LiteralPath "vendor\fmslogo-upstream\LICENSE.TXT" `
             -Destination (Join-Path $stage "LICENSE-FMSLOGO.TXT")
           @'
@@ -93,6 +95,7 @@ jobs:
           Contents:
             logo-midi.exe             Command-line app
             logo-midi-vst3.vst3       VST3 plugin bundle
+            help.html                 Command and example guide
             examples\                 Portable Logo scripts
 
           Render a drawing:
