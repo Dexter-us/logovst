@@ -4,6 +4,7 @@
 #include "graphics_canvas_view.hpp"
 #include "logo_midi/music_script.hpp"
 #include "logo_midi/turtle_interpreter.hpp"
+#include "version.h"
 
 #include "vstgui/lib/ccolor.h"
 #include "vstgui/lib/controls/cbuttons.h"
@@ -15,8 +16,16 @@
 #include <exception>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <string>
 #include <system_error>
+
+#if defined(_WIN32)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
 
 namespace LogoMidi {
 namespace {
@@ -38,6 +47,94 @@ constexpr char kStarterProgram[] =
     "PENSIZE 3\n"
     "SQUARE 90\n"
     "LABEL \"Hello Logo\"";
+
+void logo_midi_module_anchor() {}
+
+std::optional<std::filesystem::path> plugin_module_path() {
+#if defined(_WIN32)
+  HMODULE module = nullptr;
+  const auto module_address =
+      reinterpret_cast<LPCWSTR>(&logo_midi_module_anchor);
+  if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                              GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                          module_address, &module)) {
+    return std::nullopt;
+  }
+
+  std::wstring buffer(32768, L'\0');
+  const auto length = GetModuleFileNameW(
+      module, buffer.data(), static_cast<DWORD>(buffer.size()));
+  if (length == 0 || length >= buffer.size()) {
+    return std::nullopt;
+  }
+  buffer.resize(length);
+  return std::filesystem::path(std::move(buffer));
+#else
+  return std::nullopt;
+#endif
+}
+
+std::optional<std::filesystem::path> bundled_scripts_directory() {
+  const auto module_path = plugin_module_path();
+  if (!module_path) {
+    return std::nullopt;
+  }
+
+  auto candidate = module_path->parent_path();
+  for (int depth = 0; depth < 8 && !candidate.empty(); ++depth) {
+    std::error_code filesystem_error;
+    const bool has_cli =
+        std::filesystem::is_regular_file(candidate / "logo-midi.exe",
+                                         filesystem_error);
+    filesystem_error.clear();
+    const bool has_examples =
+        std::filesystem::is_directory(candidate / "examples",
+                                      filesystem_error);
+    if (has_cli && has_examples) {
+      const auto scripts = candidate / "Scripts";
+      filesystem_error.clear();
+      if (!std::filesystem::is_directory(scripts, filesystem_error)) {
+        filesystem_error.clear();
+        std::filesystem::create_directories(scripts, filesystem_error);
+      }
+      filesystem_error.clear();
+      if (std::filesystem::is_directory(scripts, filesystem_error)) {
+        return scripts;
+      }
+    }
+
+    const auto parent = candidate.parent_path();
+    if (parent == candidate) {
+      break;
+    }
+    candidate = parent;
+  }
+  return std::nullopt;
+}
+
+std::filesystem::path initial_script_directory() {
+  if (const auto bundled = bundled_scripts_directory()) {
+    return *bundled;
+  }
+
+  std::error_code filesystem_error;
+  const auto working_directory =
+      std::filesystem::current_path(filesystem_error);
+  if (filesystem_error) {
+    return {};
+  }
+
+  for (const auto& relative_directory :
+       {std::filesystem::path("Scripts"), std::filesystem::path("examples"),
+        std::filesystem::path("native") / "examples"}) {
+    const auto directory = working_directory / relative_directory;
+    filesystem_error.clear();
+    if (std::filesystem::is_directory(directory, filesystem_error)) {
+      return directory;
+    }
+  }
+  return {};
+}
 
 }  // namespace
 
@@ -79,8 +176,16 @@ LogoWorkspaceView::LogoWorkspaceView(const VSTGUI::CRect& size,
   save_button_->setRoundRadius(5.0);
   addView(save_button_);
 
+  version_label_ = new VSTGUI::CMultiLineTextLabel(
+      {run_left, 128.0, width - 12.0, 148.0});
+  version_label_->setBackColor({16, 24, 39, 255});
+  version_label_->setFontColor({132, 150, 177, 255});
+  version_label_->setFont(VSTGUI::kNormalFontSmall);
+  version_label_->setText("Version " FULL_VERSION_STR);
+  addView(version_label_);
+
   status_label_ = new VSTGUI::CMultiLineTextLabel(
-      {run_left, 132.0, width - 12.0, height - 12.0});
+      {run_left, 150.0, width - 12.0, height - 12.0});
   status_label_->setBackColor({16, 24, 39, 255});
   status_label_->setFontColor({230, 237, 248, 255});
   status_label_->setFont(VSTGUI::kNormalFontSmall);
@@ -158,25 +263,15 @@ void LogoWorkspaceView::select_script_file(bool saving) {
   selector->setDefaultExtension(script_extension);
   selector->setTitle(saving ? "Save Logo script" : "Load Logo script");
   if (saving) {
-    selector->setDefaultSaveName("drawing.lgo");
+    selector->setDefaultSaveName("script.lgo");
   }
 
-  std::error_code filesystem_error;
-  const auto working_directory =
-      std::filesystem::current_path(filesystem_error);
-  if (!filesystem_error) {
-    for (const auto& relative_directory :
-         {std::filesystem::path("examples"),
-          std::filesystem::path("native") / "examples"}) {
-      const auto examples_directory = working_directory / relative_directory;
-      filesystem_error.clear();
-      if (std::filesystem::is_directory(examples_directory,
-                                        filesystem_error)) {
-        selector->setInitialDirectory(
-            VSTGUI::UTF8String(examples_directory.u8string()));
-        break;
-      }
-    }
+  if (script_directory_.empty()) {
+    script_directory_ = initial_script_directory();
+  }
+  if (!script_directory_.empty()) {
+    selector->setInitialDirectory(
+        VSTGUI::UTF8String(script_directory_.u8string()));
   }
 
   selector->runModal();
@@ -191,6 +286,7 @@ void LogoWorkspaceView::select_script_file(bool saving) {
 
   try {
     const auto file_path = std::filesystem::u8path(selected_file);
+    script_directory_ = file_path.parent_path();
     if (saving) {
       if (text_editor_ == nullptr) {
         throw std::runtime_error("The script editor is unavailable.");

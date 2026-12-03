@@ -5,6 +5,7 @@
 #include "vstgui/lib/cviewcontainer.h"
 #include "vstgui/lib/controls/icontrollistener.h"
 
+#include <filesystem>
 #include <string>
 
 namespace VSTGUI {
@@ -38,9 +39,11 @@ class LogoWorkspaceView final : public VSTGUI::CViewContainer,
   void update_canvas();
 
   logo_midi::TurtleGraphicsEngine graphics_;
+  std::filesystem::path script_directory_;
   Controller* controller_ = nullptr;
   const VSTGUI::ITextEditor* text_editor_ = nullptr;
   GraphicsCanvasView* canvas_view_ = nullptr;
+  VSTGUI::CMultiLineTextLabel* version_label_ = nullptr;
   VSTGUI::CMultiLineTextLabel* status_label_ = nullptr;
   VSTGUI::CTextButton* run_button_ = nullptr;
   VSTGUI::CTextButton* load_button_ = nullptr;

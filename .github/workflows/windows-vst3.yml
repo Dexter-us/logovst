@@ -85,6 +85,9 @@ jobs:
           $examples = Join-Path $stage "examples"
           New-Item -ItemType Directory -Path $examples -Force | Out-Null
           Copy-Item -Path "native\examples\*" -Destination $examples -Recurse
+          $scripts = Join-Path $stage "Scripts"
+          New-Item -ItemType Directory -Path $scripts -Force | Out-Null
+          Copy-Item -Path "native\Scripts\*" -Destination $scripts -Recurse
           Copy-Item -LiteralPath "native\help.html" `
             -Destination (Join-Path $stage "help.html")
           Copy-Item -LiteralPath "vendor\fmslogo-upstream\LICENSE.TXT" `
@@ -97,6 +100,7 @@ jobs:
             logo-midi-vst3.vst3       VST3 plugin bundle
             help.html                 Command and example guide
             examples\                 Portable Logo scripts
+            Scripts\                  Your portable Load/Save folder
 
           Render a drawing:
             logo-midi.exe --graphics examples\turtle-square.lgo --output square.svg
@@ -104,8 +108,10 @@ jobs:
           Render MIDI:
             logo-midi.exe examples\scale.lgo --output scale.mid
 
-          Copy logo-midi-vst3.vst3 to your VST3 plug-in folder to use it in a DAW.
-          Keep examples\ beside the extracted files for convenient script access.
+          Copy logo-midi-vst3.vst3 to a VST3 plug-in folder to use it in a DAW.
+          Keep Scripts\ beside the extracted package. If the DAW scans the
+          package folder directly, Load and Save start in Scripts\. Otherwise,
+          navigate there once; the editor remembers that folder while open.
           Source and license: https://github.com/Dexter-us/logovst
           '@ | Set-Content -LiteralPath (Join-Path $stage "README.txt")
 
