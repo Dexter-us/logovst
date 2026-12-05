@@ -96,10 +96,11 @@ int main() {
       "TO REPEATSTEP :SIZE :COUNT\n"
       "  REPEAT :COUNT [ STEP :SIZE ]\n"
       "END\n"
-      "REPEATSTEP 5 3\n",
+      "REPEATSTEP 5 3\n"
+      "REPEATSTEP 2 2\n",
       parameter_graphics);
-  assert(std::abs(parameter_graphics.state().position.y - 15.0) < 1e-9);
-  assert(parameter_graphics.canvas().strokes.size() == 3);
+  assert(std::abs(parameter_graphics.state().position.y - 19.0) < 1e-9);
+  assert(parameter_graphics.canvas().strokes.size() == 5);
 
   TurtleGraphicsEngine color_parameter_graphics;
   logo_midi::execute_turtle_script(
@@ -152,6 +153,8 @@ int main() {
       "TO 1SHAPE\nEND\n",
       "TO SHAPE\nEND\nTO SHAPE\nEND\n",
       "TO BAD SIZE\nEND\n",
+      "TO BAD :\nEND\n",
+      "TO BAD :1\nEND\n",
       "TO BAD :SIZE :size\nEND\n",
       "IF 1 < [ FD 1 ]\n",
       "IF 1 = 1 FD 1\n",

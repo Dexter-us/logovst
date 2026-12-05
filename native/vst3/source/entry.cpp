@@ -15,7 +15,7 @@ DEF_CLASS2(INLINE_UID_FROM_FUID(LogoMidi::kProcessorUid),
            kVstAudioEffectClass,
            stringPluginName,
            kDistributable,
-           "Fx",
+           "Instrument",
            FULL_VERSION_STR,
            kVstVersionString,
            LogoMidi::Processor::createInstance)

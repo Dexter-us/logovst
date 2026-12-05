@@ -1,0 +1,17 @@
+; Four-bar C-minor bass phrase. The VST repeats this phrase while the DAW
+; transport is playing. Route the VST MIDI output to a MIDI instrument track.
+TEMPO 110
+CHANNEL 1
+VELOCITY 96
+GATE 0.85
+
+REPEAT 4 [
+  ; One 4/4 bar: C2, C2, G2, G1, C2
+  NOTE 36 0.75
+  REST 0.25
+  NOTE 36 0.5
+  NOTE 43 0.5
+  NOTE 31 0.75
+  REST 0.25
+  NOTE 36 1
+]

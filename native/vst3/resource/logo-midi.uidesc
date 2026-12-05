@@ -4,7 +4,7 @@
   </fonts>
   <colors>
     <color name="Panel" rgba="#101827ff"/>
-    <color name="Canvas Frame" rgba="#31445eff"/>
+    <color name="Canvas Frame" rgba="#1b2739ff"/>
     <color name="Text" rgba="#e6edf8ff"/>
     <color name="Accent" rgba="#f6be52ff"/>
   </colors>

@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Logo MIDI Help</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #172b3a;
+      --muted: #5d6c76;
+      --paper: #f5f7f5;
+      --surface: #ffffff;
+      --line: #dce5e2;
+      --green: #087f70;
+      --green-dark: #07584f;
+      --green-pale: #e3f3ef;
+      --orange: #bd641d;
+      --code: #15242c;
+      --shadow: 0 12px 36px rgb(23 43 58 / 8%);
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font: 16px/1.65 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+        sans-serif;
+    }
+
+    a { color: var(--green-dark); }
+    a:hover { color: var(--orange); }
+    a:focus-visible, summary:focus-visible {
+      outline: 3px solid #e9a547;
+      outline-offset: 3px;
+      border-radius: 3px;
+    }
+
+    .hero {
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse at 82% 0%, rgb(63 179 153 / 23%), transparent 36rem),
+        linear-gradient(130deg, #112c39, #164c50 72%, #17695d);
+      color: #f5fffb;
+      padding: 54px 24px 48px;
+    }
+
+    .hero-inner, .layout {
+      width: min(1160px, 100%);
+      margin-inline: auto;
+    }
+
+    .eyebrow {
+      margin: 0 0 12px;
+      color: #a5e8d6;
+      font-size: .78rem;
+      font-weight: 750;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      max-width: 760px;
+      margin: 0;
+      font-size: clamp(2.4rem, 6vw, 4.4rem);
+      letter-spacing: -.055em;
+      line-height: 1.02;
+    }
+
+    .hero p:last-child {
+      max-width: 690px;
+      margin: 20px 0 0;
+      color: #d3e8e2;
+      font-size: 1.08rem;
+    }
+
+    .hero .manufacturer {
+      display: inline-flex;
+      margin-top: 25px;
+      padding: 7px 12px;
+      border: 1px solid rgb(218 255 245 / 27%);
+      border-radius: 999px;
+      color: #e6fff7;
+      font-size: .85rem;
+      font-weight: 650;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 220px minmax(0, 1fr);
+      gap: 32px;
+      padding: 32px 24px 64px;
+      align-items: start;
+    }
+
+    .toc {
+      position: sticky;
+      top: 18px;
+      padding: 19px 16px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+
+    .toc strong {
+      display: block;
+      margin: 0 0 10px;
+      font-size: .78rem;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+    }
+
+    .toc a {
+      display: block;
+      padding: 5px 0;
+      color: var(--muted);
+      font-size: .9rem;
+      text-decoration: none;
+    }
+
+    .toc a:hover { color: var(--green-dark); }
+
+    main { min-width: 0; }
+
+    section {
+      margin: 0 0 24px;
+      padding: clamp(22px, 4vw, 34px);
+      scroll-margin-top: 18px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+
+    h2 {
+      margin: 0 0 12px;
+      font-size: clamp(1.5rem, 3vw, 2rem);
+      letter-spacing: -.035em;
+      line-height: 1.2;
+    }
+
+    h3 {
+      margin: 27px 0 8px;
+      font-size: 1.1rem;
+      letter-spacing: -.015em;
+    }
+
+    p { margin: 10px 0; }
+    .lead { color: var(--muted); font-size: 1.04rem; }
+    .muted { color: var(--muted); }
+
+    code, pre {
+      font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono",
+        monospace;
+    }
+
+    p code, li code, td code {
+      padding: .1em .34em;
+      border-radius: 5px;
+      background: #edf3f1;
+      color: #174e47;
+      font-size: .92em;
+    }
+
+    pre {
+      overflow-x: auto;
+      margin: 14px 0;
+      padding: 17px 19px;
+      border-radius: 12px;
+      background: var(--code);
+      color: #e4f3ec;
+      font-size: .9rem;
+      line-height: 1.65;
+      tab-size: 2;
+    }
+
+    .quick-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 20px;
+    }
+
+    .quick-link {
+      display: block;
+      min-height: 95px;
+      padding: 15px 17px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      text-decoration: none;
+    }
+
+    .quick-link strong { display: block; margin-bottom: 4px; }
+    .quick-link span { color: var(--muted); font-size: .9rem; }
+
+    .callout {
+      margin: 16px 0;
+      padding: 14px 17px;
+      border-left: 4px solid var(--green);
+      border-radius: 0 10px 10px 0;
+      background: var(--green-pale);
+    }
+
+    .callout.warning {
+      border-left-color: var(--orange);
+      background: #fff3e8;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      margin: 15px 0;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+    }
+
+    th, td {
+      padding: 11px 13px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+    }
+
+    th {
+      background: #f1f6f4;
+      font-size: .79rem;
+      letter-spacing: .07em;
+      text-transform: uppercase;
+    }
+
+    tr:last-child td { border-bottom: 0; }
+
+    td:first-child {
+      min-width: 160px;
+      color: var(--green-dark);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    ul { padding-left: 1.25rem; }
+    li { margin: 5px 0; }
+
+    .pill-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin: 12px 0;
+    }
+
+    .pill {
+      padding: 4px 9px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: #f8faf9;
+      color: #31534f;
+      font: 650 .81rem ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+
+    .example-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      padding: 0;
+      list-style: none;
+    }
+
+    .example-list li {
+      margin: 0;
+      padding: 12px 14px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+    }
+
+    .example-list a { font-weight: 700; }
+    .example-list span { display: block; color: var(--muted); font-size: .88rem; }
+
+    details {
+      margin-top: 14px;
+      padding: 12px 15px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+    }
+
+    summary { cursor: pointer; font-weight: 700; }
+
+    footer {
+      padding: 25px 24px 38px;
+      color: var(--muted);
+      text-align: center;
+      font-size: .9rem;
+    }
+
+    @media (max-width: 780px) {
+      .layout { grid-template-columns: 1fr; gap: 16px; padding-inline: 16px; }
+      .toc { position: static; }
+      .toc nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
+      .hero { padding: 42px 20px 38px; }
+    }
+
+    @media (max-width: 520px) {
+      .quick-grid, .example-list { grid-template-columns: 1fr; }
+      section { padding: 21px 17px; }
+      th, td { padding: 9px 10px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-inner">
+      <p class="eyebrow">Command-line tool · VST3 MIDI effect · Logo</p>
+      <h1>Logo MIDI Help</h1>
+      <p>Write Logo-style scripts that create MIDI patterns or turtle drawings. This guide covers the supported music and graphics commands, examples, and current limits.</p>
+      <span class="manufacturer">Manufacturer: Dexter U.S.</span>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="toc" aria-label="Help topics">
+      <strong>On this page</strong>
+      <nav>
+        <a href="#quick-start">Quick start</a>
+        <a href="#music">Music commands</a>
+        <a href="#logo-language">Logo language</a>
+        <a href="#graphics">Turtle graphics</a>
+        <a href="#examples">Examples</a>
+        <a href="#limits">Limits and notes</a>
+      </nav>
+    </aside>
+
+    <main>
+      <section id="quick-start">
+        <h2>Quick start</h2>
+        <p class="lead">The command-line program has two modes: render a music script to a MIDI file, or render a turtle script to an SVG drawing.</p>
+        <pre><code>logo-midi examples/scale.lgo --output scale.mid
+logo-midi --graphics examples/turtle-square.lgo --output square.svg
+logo-midi --graphics examples/turtle-square.lgo --output wide.svg --size 800x450
+logo-midi --help
+logo-midi --version</code></pre>
+        <div class="callout">
+          Run the commands from the folder containing <code>logo-midi</code> and the <code>examples</code> folder, or give the script’s full path. The Windows package includes the executable, examples folder, and this help page.
+        </div>
+        <div class="quick-grid">
+          <a class="quick-link" href="examples/music-command-tour.lgo">
+            <strong>Music command tour</strong>
+            <span>A short playable script covering the main MIDI commands.</span>
+          </a>
+          <a class="quick-link" href="examples/graphics-command-tour.lgo">
+            <strong>Graphics command tour</strong>
+            <span>A turtle script that demonstrates drawing commands.</span>
+          </a>
+        </div>
+      </section>
+
+      <section id="music">
+        <h2>Music commands</h2>
+        <p>Music scripts create MIDI events. Durations are measured in quarter-note beats unless the command says otherwise. The command-line renderer writes a Standard MIDI File; the VST3 editor sends MIDI events to the DAW.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+            <tbody>
+              <tr><td><code>TEMPO bpm</code></td><td>Set tempo in beats per minute, from 1 to 1000.</td></tr>
+              <tr><td><code>WAIT ticks</code></td><td>Pause using Logo’s 1/60-second ticks. 60 ticks equal one second; the renderer converts that time to beats using the current tempo.</td></tr>
+              <tr><td><code>NOTE pitch beats</code></td><td>Play one MIDI pitch (0–127) for the requested number of beats.</td></tr>
+              <tr><td><code>CHORD [pitches] beats</code></td><td>Play a list of MIDI pitches together.</td></tr>
+              <tr><td><code>REST beats</code></td><td>Advance the timeline without playing a note.</td></tr>
+              <tr><td><code>STEAL beats</code></td><td>Lengthen the previous note or chord release without moving the timeline cursor.</td></tr>
+              <tr><td><code>ANTICIPATE beats</code></td><td>Start the next note or chord early without moving the timeline cursor.</td></tr>
+              <tr><td><code>VELOCITY value</code></td><td>Set note velocity, from 1 to 127.</td></tr>
+              <tr><td><code>CHANNEL value</code></td><td>Select a MIDI channel, from 1 to 16.</td></tr>
+              <tr><td><code>GATE value</code></td><td>Set note length as a fraction of its duration; greater than 0 and at most 1.</td></tr>
+              <tr><td><code>CC controller value</code></td><td>Send a MIDI control-change event. Controller and value are each 0–127.</td></tr>
+              <tr><td><code>PROGRAM value</code></td><td>Send a program change, from 0 to 127.</td></tr>
+              <tr><td><code>RERANDOM [seed]</code></td><td>Reset the random sequence. An optional nonnegative seed makes it repeatable.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <pre><code>TEMPO 120
+VELOCITY 96
+MAKE "SCALE [60 62 64 67]
+REPEAT COUNT :SCALE [
+  NOTE ITEM REPCOUNT :SCALE 0.25
+]
+CHORD [60 64 67] 1
+WAIT 30
+REST 0.5</code></pre>
+        <div class="callout">
+          DAW tempo sync is an optional VST setting, not a Logo command. The command-line MIDI renderer uses the script’s internal tempo.
+        </div>
+      </section>
+
+      <section id="logo-language">
+        <h2>Logo values, reporters, and procedures</h2>
+        <p>Music scripts support numbers, booleans, words, and lists, plus a bounded subset of Logo expressions and control flow.</p>
+        <h3>Variables and procedures</h3>
+        <pre><code>MAKE "BASE 60
+MAKE "PITCH SUM :BASE RANDOM 12
+NOTE :PITCH 0.5
+
+TO TRANSPOSE :PITCH :STEPS
+  OUTPUT SUM :PITCH :STEPS
+END
+NOTE TRANSPOSE 60 12 1</code></pre>
+        <p><code>MAKE "NAME value</code> assigns a variable, <code>:NAME</code> reads it, and <code>THING "NAME</code> reports its value. Use <code>LOCAL</code> or <code>LOCALMAKE</code> for procedure-local variables. Reporter procedures return a value with <code>OUTPUT</code> or <code>OP</code>.</p>
+        <h3>Control flow</h3>
+        <pre><code>REPEAT 4 [
+  NOTE 60 0.25
+  REST 0.25
+]
+
+IFELSE :PITCH &gt; 70 [
+  NOTE :PITCH 0.5
+] [
+  NOTE 60 0.5
+]</code></pre>
+        <p>Supported blocks are <code>REPEAT</code>, <code>IF</code>, <code>IFELSE</code>, <code>WHILE</code>, <code>UNTIL</code>, and bounded <code>FOREVER</code>. <code>REPCOUNT</code> reports the current repeat index. Use <code>STOP</code> to exit a procedure or loop. Comparisons support <code>=</code>, <code>&lt;&gt;</code>, <code>!=</code>, <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code>, and <code>&gt;=</code>.</p>
+        <h3>Reporter reference</h3>
+        <p><strong>Numbers and math</strong></p>
+        <div class="pill-list" aria-label="Numeric reporters">
+          <span class="pill">PI</span><span class="pill">RANDOM</span><span class="pill">SUM</span><span class="pill">DIFFERENCE</span><span class="pill">PRODUCT</span><span class="pill">QUOTIENT</span><span class="pill">REMAINDER</span><span class="pill">MODULO</span><span class="pill">POWER</span><span class="pill">MIN</span><span class="pill">MAX</span><span class="pill">ABS</span><span class="pill">INT</span><span class="pill">ROUND</span><span class="pill">SQRT</span><span class="pill">SIN</span><span class="pill">COS</span><span class="pill">TAN</span><span class="pill">EXP</span><span class="pill">LN</span><span class="pill">LOG10</span><span class="pill">ARCSIN</span><span class="pill">ARCCOS</span><span class="pill">ARCTAN</span><span class="pill">RADARCSIN</span><span class="pill">RADARCCOS</span><span class="pill">RADARCTAN</span>
+        </div>
+        <p><strong>Words and lists</strong></p>
+        <div class="pill-list" aria-label="Word and list reporters">
+          <span class="pill">WORD</span><span class="pill">LIST</span><span class="pill">SENTENCE</span><span class="pill">SE</span><span class="pill">FIRST</span><span class="pill">LAST</span><span class="pill">ITEM</span><span class="pill">COUNT</span><span class="pill">EMPTY?</span><span class="pill">MEMBER?</span><span class="pill">FPUT</span><span class="pill">LPUT</span><span class="pill">BUTFIRST</span><span class="pill">BUTLAST</span><span class="pill">PICK</span><span class="pill">REVERSE</span>
+        </div>
+        <p><strong>Logic and type checks</strong></p>
+        <div class="pill-list" aria-label="Logic and type reporters">
+          <span class="pill">AND</span><span class="pill">OR</span><span class="pill">NOT</span><span class="pill">EQUAL?</span><span class="pill">NOTEQUAL?</span><span class="pill">LESS?</span><span class="pill">GREATER?</span><span class="pill">WORD?</span><span class="pill">LIST?</span><span class="pill">NUMBER?</span><span class="pill">BOOLEAN?</span><span class="pill">TRUE</span><span class="pill">FALSE</span>
+        </div>
+        <p><code>RANDOM n</code> returns an integer from 0 up to (but not including) <code>n</code>; use <code>RERANDOM seed</code> when a repeatable sequence is needed.</p>
+      </section>
+
+      <section id="graphics">
+        <h2>Turtle graphics</h2>
+        <p>The graphics CLI and VST editor share a supported turtle-command subset. Scripts are case-insensitive; blank lines and semicolon comments are ignored.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Area</th><th>Supported commands and behavior</th></tr></thead>
+            <tbody>
+              <tr><td>Move and turn</td><td><code>FORWARD</code>/<code>FD</code>, <code>BACK</code>/<code>BK</code>, <code>LEFT</code>/<code>LT</code>, <code>RIGHT</code>/<code>RT</code>, <code>HOME</code></td></tr>
+              <tr><td>Position and heading</td><td><code>SETPOS</code>, <code>SETXY</code>, <code>SETX</code>, <code>SETY</code>, <code>SETHEADING</code>/<code>SETH</code></td></tr>
+              <tr><td>Turtle visibility</td><td><code>SHOWTURTLE</code>/<code>ST</code>, <code>HIDETURTLE</code>/<code>HT</code></td></tr>
+              <tr><td>Pen and colors</td><td><code>PENUP</code>/<code>PU</code>, <code>PENDOWN</code>/<code>PD</code>, <code>SETPENCOLOR</code>/<code>SETPC</code>, <code>PENSIZE</code>/<code>SETPENSIZE</code>, <code>PENNORMAL</code>, <code>PENERASE</code>, <code>PENREVERSE</code></td></tr>
+              <tr><td>Canvas and boundaries</td><td><code>CLEAN</code>, <code>CLEARSCREEN</code>/<code>CS</code>, <code>SETSCREENCOLOR</code>/<code>SETBACKGROUND</code>, <code>SETFLOODCOLOR</code>, <code>WRAP</code>, <code>FENCE</code>, <code>WINDOW</code></td></tr>
+              <tr><td>Drawing and text</td><td><code>POLYSTART</code>, <code>POLYEND</code>, <code>FILL</code>, <code>ELLIPSEARC</code>, <code>LABEL</code>, <code>LABELSIZE</code>/<code>SETLABELSIZE</code>, <code>SETLABELFONT</code></td></tr>
+              <tr><td>Pixels and fill</td><td><code>SETPIXEL</code>, <code>PIXEL</code>, and <code>FILL</code> are accepted. Pixel reads are approximate; SVG export does not rasterize flood fills.</td></tr>
+              <tr><td>Procedures and blocks</td><td>Parameterized <code>TO</code>/<code>END</code> procedures, <code>REPEAT</code>, <code>IF</code>, and <code>IFELSE</code>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <pre><code>TO SQUARE :SIZE
+  REPEAT 4 [
+    FD :SIZE
+    RT 90
+  ]
+END
+
+CS
+SETPC [46 190 210]
+PENSIZE 3
+SQUARE 120
+LABEL "Logo MIDI"</code></pre>
+        <p>SVG output defaults to a 500 × 500 canvas. Set a custom size with <code>--size WIDTHxHEIGHT</code>; each dimension must be from 1 to 16384.</p>
+        <div class="callout warning">
+          This is not the full FMSLogo language. DLL calls, direct hardware access, serial/parallel ports, CD/media control, bitmap files, and most GUI commands are not part of this instrument’s supported set.
+        </div>
+      </section>
+
+      <section id="examples">
+        <h2>Example scripts</h2>
+        <p>The Windows package places the scripts in the <code>examples</code> folder beside this help file.</p>
+        <ul class="example-list">
+          <li><a href="examples/scale.lgo">scale.lgo</a><span>A short MIDI scale.</span></li>
+          <li><a href="examples/music-command-tour.lgo">music-command-tour.lgo</a><span>Practical tour of the music commands.</span></li>
+          <li><a href="examples/music-commands-reference.lgo">music-commands-reference.lgo</a><span>Reference script for MIDI commands.</span></li>
+          <li><a href="examples/timing-ornaments.lgo">timing-ornaments.lgo</a><span>Demonstrates STEAL and ANTICIPATE.</span></li>
+          <li><a href="examples/music-expressions.lgo">music-expressions.lgo</a><span>Variables, reporters, arithmetic, and random values.</span></li>
+          <li><a href="examples/music-logo-language.lgo">music-logo-language.lgo</a><span>Words, lists, procedures, and control flow.</span></li>
+          <li><a href="examples/graphics-command-tour.lgo">graphics-command-tour.lgo</a><span>Drawing commands for the CLI or VST editor.</span></li>
+          <li><a href="examples/turtle-square.lgo">turtle-square.lgo</a><span>A compact turtle-drawing example.</span></li>
+          <li><a href="examples/conditional-shapes.lgo">conditional-shapes.lgo</a><span>Procedures and conditional drawing.</span></li>
+          <li><a href="examples/cli-queries.lgo">cli-queries.lgo</a><span>Logo query output in graphics mode.</span></li>
+        </ul>
+      </section>
+
+      <section id="limits">
+        <h2>Limits and notes</h2>
+        <ul>
+          <li>Music and graphics scripts are limited to 64 KiB.</li>
+          <li>Music execution is limited to 4096 tokens, 4096 executed commands, 4096 iterations per loop, and 64 nested blocks or procedure calls.</li>
+          <li>Graphics execution is limited to 4096 commands, 256 procedures, 4096 iterations per loop, and 64 nested blocks or procedure calls.</li>
+          <li>The VST3 editor can run supported music scripts and send MIDI to the DAW; optional DAW tempo sync follows the host transport.</li>
+          <li>The music CLI renders using the script’s internal tempo and writes a MIDI file.</li>
+          <li>The graphics CLI renders SVG. Flood fills are not rasterized, and <code>PIXEL</code> cannot sample antialiased strokes or text precisely.</li>
+          <li>The original FMSLogo source and license notices are preserved in the source repository; the Windows package includes <code>LICENSE-FMSLOGO.TXT</code>.</li>
+        </ul>
+        <p class="muted">This help page is self-contained; the source repository contains the deeper implementation notes.</p>
+      </section>
+    </main>
+  </div>
+
+  <footer>Logo MIDI · Windows x64 · Manufacturer: Dexter U.S.</footer>
+</body>
+</html>
