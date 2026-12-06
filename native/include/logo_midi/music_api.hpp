@@ -19,6 +19,7 @@ class MusicCommandSink {
   virtual void control_change(int controller, int value) = 0;
   virtual void program_change(int program) = 0;
   virtual void pitch_bend(int value) = 0;
+  virtual void slide(int start_pitch, int end_pitch, double duration) = 0;
   virtual void set_velocity(int value) = 0;
   virtual void set_channel(int one_based_channel) = 0;
   virtual void set_gate(double proportion) = 0;

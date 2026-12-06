@@ -214,7 +214,7 @@ bool is_builtin_name(const std::string& name) {
       "TEMPO", "WAIT", "VELOCITY", "CHANNEL", "GATE", "REST", "PROGRAM",
       "PITCHBEND",
       "NOTE", "CHORD", "CC", "STEAL", "ANTICIPATE", "RATCHET",
-      "RATCHETSPACING", "SWING", "KEY", "DEGREE", "SYNC", "MAKE",
+      "RATCHETSPACING", "SWING", "SLIDE", "KEY", "DEGREE", "SYNC", "MAKE",
       "LOCAL", "LOCALMAKE", "RERANDOM", "REPEAT", "REPCOUNT", "IF",
       "IFELSE", "WHILE", "UNTIL", "FOREVER", "OUTPUT", "OP", "STOP",
       "PI", "TRUE", "FALSE", "RANDOM", "THING", "SUM", "DIFFERENCE",
@@ -1358,6 +1358,22 @@ class MusicLogoInterpreter {
         const auto pitch = as_number(parse_expression(tokens, position), line, "NOTE pitch");
         const auto duration = as_number(parse_expression(tokens, position), line, "NOTE duration");
         engine_.note(checked_integer(pitch, line, "NOTE pitch"), duration);
+        continue;
+      }
+      if (command == "SLIDE") {
+        const auto start_pitch =
+            as_number(parse_expression(tokens, position), line, "SLIDE start pitch");
+        const auto end_pitch =
+            as_number(parse_expression(tokens, position), line, "SLIDE end pitch");
+        const auto duration =
+            as_number(parse_expression(tokens, position), line, "SLIDE duration");
+        try {
+          engine_.slide(checked_integer(start_pitch, line, "SLIDE start pitch"),
+                        checked_integer(end_pitch, line, "SLIDE end pitch"),
+                        duration);
+        } catch (const std::invalid_argument& error) {
+          fail(line, error.what());
+        }
         continue;
       }
       if (command == "CHORD") {

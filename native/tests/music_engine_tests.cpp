@@ -67,6 +67,39 @@ int main() {
   }
   assert(rejected_pitch_bend);
 
+  logo_midi::MusicEngine slide_engine;
+  slide_engine.set_gate(1.0);
+  slide_engine.slide(60, 64, 1.0);
+  assert(slide_engine.beat_position() == 1.0);
+  assert(slide_engine.events().size() == 52);
+  assert(slide_engine.events()[0].status == 0xe0);
+  assert(slide_engine.events()[0].data1 == 0 &&
+         slide_engine.events()[0].data2 == 64);
+  assert(slide_engine.events()[1].status == 0x90 &&
+         slide_engine.events()[1].data1 == 60);
+  assert(slide_engine.events()[2].status == 0xe0);
+  assert(slide_engine.events()[slide_engine.events().size() - 3].data1 == 127 &&
+         slide_engine.events()[slide_engine.events().size() - 3].data2 == 127);
+  assert(slide_engine.events()[slide_engine.events().size() - 2].status == 0x80);
+  assert(slide_engine.events()[slide_engine.events().size() - 2].beat == 1.0);
+  assert(slide_engine.events().back().status == 0xe0);
+  assert(slide_engine.events().back().data1 == 0 &&
+         slide_engine.events().back().data2 == 64);
+  assert(slide_engine.events().back().beat == 1.0);
+
+  logo_midi::MusicEngine stolen_slide_engine;
+  stolen_slide_engine.set_gate(0.8);
+  stolen_slide_engine.slide(67, 60, 1.0);
+  stolen_slide_engine.steal(0.25);
+  assert(stolen_slide_engine.events()[
+             stolen_slide_engine.events().size() - 3].data1 == 0 &&
+         stolen_slide_engine.events()[
+             stolen_slide_engine.events().size() - 3].data2 == 0);
+  assert(std::abs(stolen_slide_engine.events()[
+                      stolen_slide_engine.events().size() - 2].beat -
+                  1.05) < 1e-9);
+  assert(std::abs(stolen_slide_engine.events().back().beat - 1.25) < 1e-9);
+
   logo_midi::MusicEngine timing_engine;
   timing_engine.set_gate(0.8);
   timing_engine.note(60, 1.0);

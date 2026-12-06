@@ -34,6 +34,9 @@ PITCHBEND 12288
 NOTE 69 0.5
 PITCHBEND 8192
 
+; SLIDE plays one held note. Set the synth bend range to the interval size.
+SLIDE 60 64 1
+
 ; CHORD [pitch pitch ...] duration
 CHORD [60 64 67] 1
 

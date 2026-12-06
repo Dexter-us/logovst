@@ -66,6 +66,40 @@ void compiles_pitchbend_values_and_rejects_out_of_range_values() {
   throw std::runtime_error("out-of-range pitch bend should fail");
 }
 
+void compiles_slides_with_pitchwheel_ramps_and_rejects_ratchets() {
+  const auto engine = logo_midi::compile_music_script(
+      "GATE 1\n"
+      "SLIDE 60 67 1\n");
+  require(engine.events().size() == 52,
+          "SLIDE should emit one held note and a timed pitch-wheel ramp");
+  require(engine.events().front().status == 0xe0 &&
+              engine.events().front().data1 == 0 &&
+              engine.events().front().data2 == 64,
+          "SLIDE should begin with the pitch wheel centered");
+  require(engine.events()[1].status == 0x90 &&
+              engine.events()[1].data1 == 60,
+          "SLIDE should start a note at the requested source pitch");
+  require(engine.events()[engine.events().size() - 2].status == 0x80 &&
+              engine.events()[engine.events().size() - 2].data1 == 60,
+          "SLIDE should release its held source note at the requested duration");
+  require(engine.events().back().status == 0xe0 &&
+              engine.events().back().data1 == 0 &&
+              engine.events().back().data2 == 64,
+          "SLIDE should reset the pitch wheel after the note");
+  require(engine.beat_position() == 1.0,
+          "SLIDE should advance the timeline by its requested duration");
+
+  for (const auto* script : {"SLIDE 60 128 1\n", "SLIDE 60 67 0\n",
+                             "RATCHET 2\nSLIDE 60 67 1\n"}) {
+    try {
+      (void)logo_midi::compile_music_script(script);
+    } catch (const std::runtime_error&) {
+      continue;
+    }
+    throw std::runtime_error("invalid or ratcheted SLIDE should fail");
+  }
+}
+
 void rejects_invalid_commands_with_line_number() {
   try {
     (void)logo_midi::compile_music_script("NOTE 60 1\nBAD 2\n");
@@ -373,6 +407,7 @@ int main() {
   try {
     compiles_music_commands_and_waits();
     compiles_pitchbend_values_and_rejects_out_of_range_values();
+    compiles_slides_with_pitchwheel_ramps_and_rejects_ratchets();
     rejects_invalid_commands_with_line_number();
     records_tempo_changes_for_realtime_playback();
     compiles_steal_and_anticipate_commands();

@@ -134,6 +134,7 @@ void MusicEngine::note(int pitch, double duration) {
   const auto ratchet = consume_ratchet(duration);
   const double end = onset + duration;
   last_note_off_events_.clear();
+  last_pitch_bend_reset_events_.clear();
   for (int hit = 0; hit < ratchet.hit_count; ++hit) {
     const double hit_onset = onset + static_cast<double>(hit) * ratchet.spacing;
     if (hit_onset >= end) break;
@@ -162,6 +163,7 @@ void MusicEngine::chord(const std::vector<int>& pitches, double duration) {
   const auto ratchet = consume_ratchet(duration);
   const double end = onset + duration;
   last_note_off_events_.clear();
+  last_pitch_bend_reset_events_.clear();
   for (int hit = 0; hit < ratchet.hit_count; ++hit) {
     const double hit_onset = onset + static_cast<double>(hit) * ratchet.spacing;
     if (hit_onset >= end) break;
@@ -199,6 +201,12 @@ void MusicEngine::steal(double beats) {
     events_.at(index).beat += beats;
     if (!std::isfinite(events_.at(index).beat)) {
       throw std::overflow_error("Note duration exceeded the supported range.");
+    }
+  }
+  for (const auto index : last_pitch_bend_reset_events_) {
+    events_.at(index).beat += beats;
+    if (!std::isfinite(events_.at(index).beat)) {
+      throw std::overflow_error("Pitch-bend reset exceeded the supported range.");
     }
   }
 }
@@ -263,6 +271,65 @@ void MusicEngine::program_change(int program) {
 void MusicEngine::pitch_bend(int value) {
   require_range(value, 0, 16383, "Pitch bend");
   add_event(beat_position_, 0xe0, value & 0x7f, (value >> 7) & 0x7f);
+}
+
+void MusicEngine::slide(int start_pitch, int end_pitch, double duration) {
+  require_range(start_pitch, 0, 127, "Slide start pitch");
+  require_range(end_pitch, 0, 127, "Slide end pitch");
+  require_duration(duration);
+  if (ratchet_pending_) {
+    throw std::invalid_argument("RATCHET cannot be combined with SLIDE.");
+  }
+
+  const double onset = beat_position_ - pending_anticipation_;
+  if (onset < 0.0) {
+    throw std::invalid_argument(
+        "ANTICIPATE cannot move a slide before the start of the timeline.");
+  }
+  const double sounding_duration = duration * gate_;
+  const double release = onset + sounding_duration;
+  const double end = onset + duration;
+  if (!std::isfinite(release) || !std::isfinite(end)) {
+    throw std::overflow_error("Slide duration exceeded the supported range.");
+  }
+
+  last_note_off_events_.clear();
+  last_pitch_bend_reset_events_.clear();
+  pending_anticipation_ = 0.0;
+
+  // A MIDI pitch wheel is channel-wide. Center it before the note, then ramp
+  // at 48 points per beat (about 10 ms per point at 120 BPM).
+  add_event(onset, 0xe0, 0, 64);
+  add_event(onset, 0x90, start_pitch, velocity_);
+
+  if (start_pitch != end_pitch) {
+    constexpr double kSlideStepsPerBeat = 48.0;
+    constexpr int kMaximumSlideSteps = 4096;
+    const double requested_steps =
+        std::ceil(sounding_duration * kSlideStepsPerBeat);
+    const int steps =
+        requested_steps >= kMaximumSlideSteps
+            ? kMaximumSlideSteps
+            : std::max(1, static_cast<int>(requested_steps));
+    const int target_bend = end_pitch > start_pitch ? 16383 : 0;
+    const double final_bend_beat =
+        std::max(onset, release - 1.0 / kTicksPerBeat);
+
+    for (int step = 1; step <= steps; ++step) {
+      const double progress = static_cast<double>(step) / steps;
+      const int bend = static_cast<int>(std::lround(
+          8192.0 + (target_bend - 8192.0) * progress));
+      const double bend_beat =
+          step == steps ? final_bend_beat : onset + sounding_duration * progress;
+      add_event(bend_beat, 0xe0, bend & 0x7f, (bend >> 7) & 0x7f);
+    }
+  }
+
+  add_event(release, 0x80, start_pitch, 0);
+  last_note_off_events_.push_back(events_.size() - 1);
+  add_event(end, 0xe0, 0, 64);
+  last_pitch_bend_reset_events_.push_back(events_.size() - 1);
+  advance(duration);
 }
 
 void MusicEngine::set_velocity(int value) {

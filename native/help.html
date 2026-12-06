@@ -390,6 +390,7 @@ logo-midi --version</code></pre>
               <tr><td><code>CC controller value</code></td><td>Send a MIDI control-change event. Controller and value are each 0–127.</td></tr>
               <tr><td><code>PROGRAM value</code></td><td>Send a program change, from 0 to 127.</td></tr>
               <tr><td><code>PITCHBEND value</code></td><td>Send a 14-bit MIDI pitch bend from 0 (maximum down) to 16383 (maximum up); 8192 is centered. The receiving instrument sets the bend range. Send 8192 again to reset.</td></tr>
+              <tr><td><code>SLIDE start end beats</code></td><td>Play one held note from the start pitch while sending a timed pitch-bend ramp toward the end pitch, then reset to center. Set the receiving instrument's bend range to the interval size for the target pitch. The pitch wheel is channel-wide, so overlapping notes on that channel follow the same bend.</td></tr>
               <tr><td><code>RERANDOM [seed]</code></td><td>Reset the random sequence. An optional nonnegative seed makes it repeatable.</td></tr>
             </tbody>
           </table>
@@ -421,6 +422,10 @@ NOTE 60 1
 PITCHBEND 12288
 NOTE 60 1
 PITCHBEND 8192</code></pre>
+        <p>The <code>pitch-slide.lgo</code> sample plays a two-beat upward glide followed by a two-beat downward glide. Set the receiving instrument's bend range to seven semitones first.</p>
+        <pre><code>GATE 1
+SLIDE 60 67 2
+SLIDE 67 60 2</code></pre>
         <div class="callout">
           DAW tempo sync is an optional VST setting, not a Logo command. The command-line MIDI renderer uses the script’s internal tempo.
         </div>

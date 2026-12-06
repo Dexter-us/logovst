@@ -5,4 +5,4 @@
 #define stringCompanyEmail ""
 #define stringPluginName "Logo MIDI"
 
-#define FULL_VERSION_STR "0.1.0.7"
+#define FULL_VERSION_STR "0.1.0.8"

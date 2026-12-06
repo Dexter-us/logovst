@@ -244,6 +244,30 @@ NODE *lmusicpitchbend(NODE *args)
     return Unbound;
 }
 
+NODE *lmusicslide(NODE *args)
+{
+    NODE *start_pitch = ranged_integer_arg(args, 0, 127);
+    NODE *end_pitch = ranged_integer_arg(cdr(args), 0, 127);
+    FLONUM duration = positive_flonum_arg(cdr(cdr(args)));
+    if (NOT_THROWING)
+    {
+        try
+        {
+            logo_midi::MusicCommandSink *sink = active_sink();
+            if (sink != nullptr)
+            {
+                sink->slide(static_cast<int>(getint(start_pitch)),
+                            static_cast<int>(getint(end_pitch)), duration);
+            }
+        }
+        catch (const std::exception &)
+        {
+            return music_error();
+        }
+    }
+    return Unbound;
+}
+
 NODE *lmusicvelocity(NODE *args)
 {
     NODE *velocity = ranged_integer_arg(args, 1, 127);

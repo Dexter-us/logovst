@@ -11,6 +11,7 @@ NODE *lmusicrest(NODE *args);
 NODE *lmusiccc(NODE *args);
 NODE *lmusicprogram(NODE *args);
 NODE *lmusicpitchbend(NODE *args);
+NODE *lmusicslide(NODE *args);
 NODE *lmusicvelocity(NODE *args);
 NODE *lmusicchannel(NODE *args);
 NODE *lmusicgate(NODE *args);

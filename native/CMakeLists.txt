@@ -133,6 +133,15 @@ if(LOGO_MIDI_BUILD_TESTS)
       -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_music_smoke.cmake
   )
   add_test(
+    NAME logo_midi_cli_pitch_slide_tests
+    COMMAND ${CMAKE_COMMAND}
+      -DLOGO_MIDI_EXECUTABLE=$<TARGET_FILE:logo-midi>
+      -DMUSIC_SCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/examples/pitch-slide.lgo
+      -DTEST_OUTPUT=${CMAKE_CURRENT_BINARY_DIR}/cli-pitch-slide-test.mid
+      "-DEXPECTED_SUMMARY=across 4 beats at 100 BPM"
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_music_smoke.cmake
+  )
+  add_test(
     NAME logo_midi_cli_graphics_tour_tests
     COMMAND ${CMAKE_COMMAND}
       -DLOGO_MIDI_EXECUTABLE=$<TARGET_FILE:logo-midi>

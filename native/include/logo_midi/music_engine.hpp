@@ -35,6 +35,7 @@ class MusicEngine final : public MusicCommandSink {
   void control_change(int controller, int value) override;
   void program_change(int program) override;
   void pitch_bend(int value) override;
+  void slide(int start_pitch, int end_pitch, double duration) override;
 
   void set_velocity(int value) override;
   void set_channel(int one_based_channel) override;
@@ -88,6 +89,7 @@ class MusicEngine final : public MusicCommandSink {
   int velocity_ = 96;
   int channel_ = 0;
   std::vector<std::size_t> last_note_off_events_;
+  std::vector<std::size_t> last_pitch_bend_reset_events_;
 };
 
 }  // namespace logo_midi

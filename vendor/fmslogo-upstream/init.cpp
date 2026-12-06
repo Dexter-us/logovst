@@ -511,6 +511,7 @@ static const PRIMTYPE prims[] =
     { L"shown?", 0, 0, 0, PREFIX_PRIORITY, lshownp, g_LOCALIZED_ALTERNATE_SHOWN_ },
     { L"showturtle", 0, 0, 0, PREFIX_PRIORITY, lshowturtle, g_LOCALIZED_ALTERNATE_SHOWTURTLE },
     { L"sin", 1, 1, 1, PREFIX_PRIORITY, lsin, g_LOCALIZED_ALTERNATE_SIN },
+    { L"slide", 3, 3, 3, PREFIX_PRIORITY, lmusicslide, NULL },
     { L"splitscreen", 0, 0, 0, PREFIX_PRIORITY, lsplitscreen, g_LOCALIZED_ALTERNATE_SPLITSCREEN },
     { L"sqrt", 1, 1, 1, PREFIX_PRIORITY, lsqrt, g_LOCALIZED_ALTERNATE_SQRT },
     { L"ss", 0, 0, 0, PREFIX_PRIORITY, lsplitscreen, g_LOCALIZED_ALTERNATE_SS },
