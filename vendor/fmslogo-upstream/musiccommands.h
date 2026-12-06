@@ -13,4 +13,6 @@ NODE *lmusicchannel(NODE *args);
 NODE *lmusicgate(NODE *args);
 NODE *lmusictempo(NODE *args);
 
+NODE *lmusicswing(NODE *args);
+
 #endif // __MUSICCOMMANDS_H_

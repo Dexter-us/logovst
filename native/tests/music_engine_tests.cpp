@@ -108,6 +108,25 @@ int main() {
   wait_midi.close();
   std::filesystem::remove(wait_output);
 
+  logo_midi::MusicEngine swing_writer;
+  swing_writer.set_swing(58);
+  swing_writer.note(60, 0.5);
+  swing_writer.note(62, 0.5);
+  const auto swing_output =
+      std::filesystem::temp_directory_path() / "logo-midi-swing-write-test.mid";
+  swing_writer.write_midi_file(swing_output);
+  std::ifstream swing_midi(swing_output, std::ios::binary);
+  const std::vector<char> swing_bytes(
+      (std::istreambuf_iterator<char>(swing_midi)),
+      std::istreambuf_iterator<char>());
+  const std::vector<char> delayed_first_release{
+      char(0x81), char(0x5f), char(0x80), char(60), char(0)};
+  assert(std::search(swing_bytes.begin(), swing_bytes.end(),
+                     delayed_first_release.begin(),
+                     delayed_first_release.end()) != swing_bytes.end());
+  swing_midi.close();
+  std::filesystem::remove(swing_output);
+
   try {
     engine.set_channel(17);
   } catch (const std::invalid_argument&) {

@@ -23,6 +23,7 @@ class MusicCommandSink {
   virtual void set_gate(double proportion) = 0;
   virtual void set_tempo(double beats_per_minute) = 0;
   virtual void set_ratchet(double subdivision_density, RatchetMode mode) = 0;
+  virtual void set_swing(double first_eighth_percent) = 0;
 };
 
 class ScopedMusicCommandSink {

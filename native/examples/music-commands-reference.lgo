@@ -21,6 +21,12 @@ STEAL 0.15
 ANTICIPATE 0.1
 NOTE 65 1
 
+; SWING 58 makes each eighth-note pair 58/42; 50 is straight timing.
+SWING 58
+NOTE 67 0.5
+NOTE 69 0.5
+SWING 50
+
 ; CHORD [pitch pitch ...] duration
 CHORD [60 64 67] 1
 

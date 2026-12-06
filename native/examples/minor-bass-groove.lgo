@@ -1,0 +1,17 @@
+; Two bars of C-minor bass using scale degrees from C2.
+TEMPO 108
+CHANNEL 1
+VELOCITY 96
+GATE 0.82
+KEY C2 MINOR
+
+REPEAT 2 [
+  NOTE DEGREE 1 0.75
+  REST 0.25
+  NOTE DEGREE 1 0.5
+  NOTE DEGREE 5 0.5
+  NOTE DEGREE 5 0.75
+  REST 0.25
+  NOTE DEGREE 1 0.75
+  REST 0.25
+]

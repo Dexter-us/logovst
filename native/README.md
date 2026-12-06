@@ -37,8 +37,9 @@ This Windows target has not yet been compiled or tested here. Durations are
 quarter-note beats.
 
 The original interpreter's primitive table now includes `NOTE`, `CHORD`,
-`REST`, `VELOCITY`, `CHANNEL`, `GATE`, `CC`, `PROGRAM`, and `TEMPO`. They send
-events through a scoped host interface instead of talking to a MIDI device.
+`REST`, `VELOCITY`, `CHANNEL`, `GATE`, `CC`, `PROGRAM`, `TEMPO`, and `SWING`.
+They send events through a scoped host interface instead of talking to a MIDI
+device. `SWING 58` gives a 58/42 eighth-note pair; `SWING 50` is straight.
 `SYNC` is deliberately a plugin/DAW setting, not a command-line MIDI-file
 setting.
 
@@ -60,6 +61,7 @@ The editor's Load and Save buttons use native `.lgo` file dialogs. When an
 the initial location; otherwise the dialog can browse to the folder beside the
 extracted Windows package. Scripts are saved as portable files outside the DAW
 session and are loaded into the editor before pressing Run.
+The Windows package also copies bundled `.lgo` examples into `Scripts` for direct loading from the VST editor.
 
 Build with CMake 3.25+ and a local Steinberg VST3 SDK checkout (3.8.1 was used
 for verification):

@@ -248,6 +248,27 @@ NODE *lmusicgate(NODE *args)
     return Unbound;
 }
 
+NODE *lmusicswing(NODE *args)
+{
+    FLONUM first_eighth_percent = positive_flonum_arg(car(args));
+    if (NOT_THROWING)
+    {
+        try
+        {
+            logo_midi::MusicCommandSink *sink = active_sink();
+            if (sink != nullptr)
+            {
+                sink->set_swing(first_eighth_percent);
+            }
+        }
+        catch (const std::exception &)
+        {
+            return music_error();
+        }
+    }
+    return Unbound;
+}
+
 NODE *lmusictempo(NODE *args)
 {
     FLONUM tempo = positive_flonum_arg(car(args));

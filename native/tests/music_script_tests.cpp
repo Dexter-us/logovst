@@ -75,6 +75,45 @@ void compiles_steal_and_anticipate_commands() {
           "the anticipated note duration should start from its earlier onset");
 }
 
+void swings_eighth_note_pairs_and_can_return_to_straight_timing() {
+  const auto engine = logo_midi::compile_music_script(
+      "SWING 58\n"
+      "NOTE 60 0.5\n"
+      "NOTE 62 0.5\n"
+      "SWING 50\n"
+      "NOTE 64 0.5\n"
+      "NOTE 65 0.5\n");
+  std::vector<double> note_onsets;
+  for (const auto& event : engine.events()) {
+    if ((event.status & 0xf0) == 0x90 && event.data2 > 0) {
+      note_onsets.push_back(event.beat);
+    }
+  }
+  const std::vector<double> expected{0.0, 0.58, 1.0, 1.5};
+  require(note_onsets.size() == expected.size() &&
+              engine.beat_position() == 2.0,
+          "swing must preserve phrase length and emit all notes");
+  for (std::size_t index = 0; index < expected.size(); ++index) {
+    require(std::abs(note_onsets[index] - expected[index]) < 1e-9,
+            "SWING 58 should delay the offbeat to 58 percent");
+  }
+
+  for (const auto* script : {"SWING 49\nNOTE 60 1\n",
+                             "SWING 76\nNOTE 60 1\n"}) {
+    try {
+      (void)logo_midi::compile_music_script(script);
+    } catch (const std::runtime_error& error) {
+      const std::string message = error.what();
+      require(message.find("Line 1:") == 0 &&
+                  message.find("between 50 and 75 percent") !=
+                      std::string::npos,
+              "invalid swing should report its valid range and source line");
+      continue;
+    }
+    throw std::runtime_error("out-of-range swing should fail");
+  }
+}
+
 void maps_scale_degrees_for_major_and_minor_keys() {
   const auto engine = logo_midi::compile_music_script(
       "KEY C MAJOR\n"
@@ -306,6 +345,7 @@ int main() {
     rejects_invalid_commands_with_line_number();
     records_tempo_changes_for_realtime_playback();
     compiles_steal_and_anticipate_commands();
+    swings_eighth_note_pairs_and_can_return_to_straight_timing();
     maps_scale_degrees_for_major_and_minor_keys();
     ratchet_commands_keep_note_duration_and_use_fractional_spacing();
     ratchets_repeat_chords_and_reject_invalid_density();

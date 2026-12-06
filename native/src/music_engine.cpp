@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <fstream>
+#include <iterator>
 #include <limits>
 #include <stdexcept>
 #include <string>
@@ -48,7 +49,29 @@ std::uint32_t beat_to_tick(double beat) {
   return static_cast<std::uint32_t>(std::llround(ticks));
 }
 
+double apply_swing(double beat, double first_eighth_ratio) {
+  const double whole_beats = std::floor(beat);
+  const double eighth_position = beat - whole_beats;
+  if (eighth_position <= 0.5) {
+    return whole_beats + eighth_position * first_eighth_ratio * 2.0;
+  }
+  return whole_beats + first_eighth_ratio +
+         (eighth_position - 0.5) * (1.0 - first_eighth_ratio) * 2.0;
+}
+
 }  // namespace
+
+double MusicEngine::swung_beat(double beat) const {
+  const auto next_swing = std::upper_bound(
+      swing_changes_.begin(), swing_changes_.end(), beat,
+      [](double event_beat, const SwingChange& change) {
+        return event_beat < change.beat;
+      });
+  const auto& swing = next_swing == swing_changes_.begin()
+                          ? swing_changes_.front()
+                          : *std::prev(next_swing);
+  return apply_swing(beat, swing.first_eighth_ratio);
+}
 
 void MusicEngine::require_range(int value, int minimum, int maximum,
                                 const char* label) {
@@ -190,6 +213,13 @@ void MusicEngine::anticipate(double beats) {
 }
 
 void MusicEngine::sort_events() {
+  if (!swing_applied_) {
+    for (auto& event : events_) {
+      event.beat = swung_beat(event.beat);
+    }
+    swing_applied_ = true;
+  }
+
   const auto priority = [](const MidiEvent& event) {
     const auto family = event.status & 0xf0;
     return family == 0x80 || (family == 0x90 && event.data2 == 0) ? 0 : 1;
@@ -272,6 +302,22 @@ void MusicEngine::set_ratchet(double subdivision_density, RatchetMode mode) {
   ratchet_pending_ = true;
 }
 
+void MusicEngine::set_swing(double first_eighth_percent) {
+  if (!std::isfinite(first_eighth_percent) || first_eighth_percent < 50.0 ||
+      first_eighth_percent > 75.0) {
+    throw std::invalid_argument(
+        "Swing must be between 50 and 75 percent, inclusive.");
+  }
+
+  const SwingChange change{beat_position_, first_eighth_percent / 100.0};
+  if (!swing_changes_.empty() &&
+      swing_changes_.back().beat == beat_position_) {
+    swing_changes_.back() = change;
+  } else {
+    swing_changes_.push_back(change);
+  }
+}
+
 void MusicEngine::write_midi_file(const std::filesystem::path& path) const {
   struct EncodedEvent {
     std::uint32_t tick;
@@ -301,9 +347,11 @@ void MusicEngine::write_midi_file(const std::filesystem::path& path) const {
     if ((event.status & 0xf0) != 0xc0) {
       message.push_back(event.data2);
     }
+    const double event_beat =
+        swing_applied_ ? event.beat : swung_beat(event.beat);
     encoded.push_back(
-        {beat_to_tick(event.beat), static_cast<std::uint8_t>(is_note_off ? 1 : 2),
-         std::move(message)});
+        {beat_to_tick(event_beat),
+         static_cast<std::uint8_t>(is_note_off ? 1 : 2), std::move(message)});
   }
 
   std::stable_sort(encoded.begin(), encoded.end(),

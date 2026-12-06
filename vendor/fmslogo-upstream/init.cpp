@@ -524,6 +524,7 @@ static const PRIMTYPE prims[] =
     { L"substringp", 2, 2, 2, PREFIX_PRIORITY, lsubstringp, g_LOCALIZED_ALTERNATE_SUBSTRINGP },
     { L"substring?", 2, 2, 2, PREFIX_PRIORITY, lsubstringp, g_LOCALIZED_ALTERNATE_SUBSTRING_ },
     { L"sum", 0, 2, -1, PREFIX_PRIORITY, ladd, g_LOCALIZED_ALTERNATE_SUM },
+    { L"swing", 1, 1, 1, PREFIX_PRIORITY, lmusicswing, NULL },
     // { L"tag", 1, 1, 1, PREFIX_PRIORITY, ltag, g_LOCALIZED_ALTERNATE_TAG },
     { L"tan", 1, 1, 1, PREFIX_PRIORITY, ltan, g_LOCALIZED_ALTERNATE_TAN },
     { L"tempo", 1, 1, 1, PREFIX_PRIORITY, lmusictempo, NULL },

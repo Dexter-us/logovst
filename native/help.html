@@ -383,6 +383,7 @@ logo-midi --version</code></pre>
               <tr><td><code>REST beats</code></td><td>Advance the timeline without playing a note.</td></tr>
               <tr><td><code>STEAL beats</code></td><td>Lengthen the previous note or chord release without moving the timeline cursor.</td></tr>
               <tr><td><code>ANTICIPATE beats</code></td><td>Start the next note or chord early without moving the timeline cursor.</td></tr>
+              <tr><td><code>SWING percent</code></td><td>Set the eighth-note pair ratio from 50 (straight) to 75. For example, <code>SWING 58</code> places the offbeat at 58% of the beat and the next beat remains on time.</td></tr>
               <tr><td><code>VELOCITY value</code></td><td>Set note velocity, from 1 to 127.</td></tr>
               <tr><td><code>CHANNEL value</code></td><td>Select a MIDI channel, from 1 to 16.</td></tr>
               <tr><td><code>GATE value</code></td><td>Set note length as a fraction of its duration; greater than 0 and at most 1.</td></tr>
@@ -408,6 +409,11 @@ NOTE DEGREE 1 1
 RATCHETSPACING 4.1
 NOTE DEGREE 5 1
 CHORD [DEGREE 1 DEGREE 3 DEGREE 5] 1</code></pre>
+        <p><code>SWING 58</code> lengthens the first eighth of each pair and shortens the second; <code>SWING 50</code> restores straight timing.</p>
+        <pre><code>SWING 58
+NOTE 60 0.5
+NOTE 62 0.5
+SWING 50</code></pre>
         <div class="callout">
           DAW tempo sync is an optional VST setting, not a Logo command. The command-line MIDI renderer uses the script’s internal tempo.
         </div>
@@ -492,7 +498,7 @@ LABEL "Logo MIDI"</code></pre>
 
       <section id="examples">
         <h2>Example scripts</h2>
-        <p>The Windows package places the scripts in the <code>examples</code> folder beside this help file.</p>
+        <p>The Windows package places scripts in <code>examples</code> and copies loadable examples into the VST editor's <code>Scripts</code> folder.</p>
         <ul class="example-list">
           <li><a href="examples/scale.lgo">scale.lgo</a><span>A short MIDI scale.</span></li>
           <li><a href="examples/music-command-tour.lgo">music-command-tour.lgo</a><span>Practical tour of the music commands.</span></li>
@@ -501,6 +507,12 @@ LABEL "Logo MIDI"</code></pre>
           <li><a href="examples/timing-ornaments.lgo">timing-ornaments.lgo</a><span>Demonstrates STEAL and ANTICIPATE.</span></li>
           <li><a href="examples/music-expressions.lgo">music-expressions.lgo</a><span>Variables, reporters, arithmetic, and random values.</span></li>
           <li><a href="examples/music-logo-language.lgo">music-logo-language.lgo</a><span>Words, lists, procedures, and control flow.</span></li>
+          <li><a href="examples/major-chord-progression.lgo">major-chord-progression.lgo</a><span>A C-major I-V-vi-IV chord loop.</span></li>
+          <li><a href="examples/minor-bass-groove.lgo">minor-bass-groove.lgo</a><span>A two-bar C-minor bass groove.</span></li>
+          <li><a href="examples/gm-drum-groove.lgo">gm-drum-groove.lgo</a><span>A four-bar General MIDI rock beat.</span></li>
+          <li><a href="examples/random-scale-melody.lgo">random-scale-melody.lgo</a><span>A repeatable melody from A natural minor.</span></li>
+          <li><a href="examples/timing-and-ratchet-fill.lgo">timing-and-ratchet-fill.lgo</a><span>Timing offsets and both ratchet modes.</span></li>
+          <li><a href="examples/swing-groove.lgo">swing-groove.lgo</a><span>Compares straight eighths with 58/42 swing.</span></li>
           <li><a href="examples/graphics-command-tour.lgo">graphics-command-tour.lgo</a><span>Drawing commands for the CLI or VST editor.</span></li>
           <li><a href="examples/turtle-square.lgo">turtle-square.lgo</a><span>A compact turtle-drawing example.</span></li>
           <li><a href="examples/conditional-shapes.lgo">conditional-shapes.lgo</a><span>Procedures and conditional drawing.</span></li>
