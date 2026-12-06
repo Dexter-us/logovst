@@ -260,6 +260,11 @@ void MusicEngine::program_change(int program) {
   add_event(beat_position_, 0xc0, program, 0);
 }
 
+void MusicEngine::pitch_bend(int value) {
+  require_range(value, 0, 16383, "Pitch bend");
+  add_event(beat_position_, 0xe0, value & 0x7f, (value >> 7) & 0x7f);
+}
+
 void MusicEngine::set_velocity(int value) {
   require_range(value, 1, 127, "Velocity");
   velocity_ = value;

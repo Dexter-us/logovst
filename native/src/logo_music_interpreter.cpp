@@ -212,6 +212,7 @@ bool is_valid_name(const std::string& name) {
 bool is_builtin_name(const std::string& name) {
   static const std::vector<std::string> names = {
       "TEMPO", "WAIT", "VELOCITY", "CHANNEL", "GATE", "REST", "PROGRAM",
+      "PITCHBEND",
       "NOTE", "CHORD", "CC", "STEAL", "ANTICIPATE", "RATCHET",
       "RATCHETSPACING", "SWING", "KEY", "DEGREE", "SYNC", "MAKE",
       "LOCAL", "LOCALMAKE", "RERANDOM", "REPEAT", "REPCOUNT", "IF",
@@ -1315,7 +1316,7 @@ class MusicLogoInterpreter {
           command == "GATE" || command == "REST" || command == "PROGRAM" ||
           command == "STEAL" || command == "ANTICIPATE" ||
           command == "RATCHET" || command == "RATCHETSPACING" ||
-          command == "SWING") {
+          command == "SWING" || command == "PITCHBEND") {
         const auto value = parse_expression(tokens, position);
         const auto number = as_number(value, line, command);
         if (command == "TEMPO") engine_.set_tempo(number);
@@ -1325,6 +1326,13 @@ class MusicLogoInterpreter {
         else if (command == "GATE") engine_.set_gate(number);
         else if (command == "REST") engine_.rest(number);
         else if (command == "PROGRAM") engine_.program_change(checked_integer(number, line, command));
+        else if (command == "PITCHBEND") {
+          try {
+            engine_.pitch_bend(checked_integer(number, line, command));
+          } catch (const std::invalid_argument& error) {
+            fail(line, error.what());
+          }
+        }
         else if (command == "STEAL") engine_.steal(number);
         else if (command == "ANTICIPATE") engine_.anticipate(number);
         else if (command == "SWING") {

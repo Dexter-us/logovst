@@ -46,6 +46,27 @@ int main() {
   assert(engine.events()[8].status == 0xb1);
   assert(engine.events()[9].status == 0xc1);
 
+  logo_midi::MusicEngine pitch_bend_engine;
+  pitch_bend_engine.set_channel(3);
+  pitch_bend_engine.pitch_bend(8192);
+  pitch_bend_engine.pitch_bend(0);
+  pitch_bend_engine.pitch_bend(16383);
+  assert(pitch_bend_engine.events().size() == 3);
+  assert(pitch_bend_engine.events()[0].status == 0xe2);
+  assert(pitch_bend_engine.events()[0].data1 == 0);
+  assert(pitch_bend_engine.events()[0].data2 == 64);
+  assert(pitch_bend_engine.events()[1].data1 == 0);
+  assert(pitch_bend_engine.events()[1].data2 == 0);
+  assert(pitch_bend_engine.events()[2].data1 == 127);
+  assert(pitch_bend_engine.events()[2].data2 == 127);
+  bool rejected_pitch_bend = false;
+  try {
+    pitch_bend_engine.pitch_bend(16384);
+  } catch (const std::invalid_argument&) {
+    rejected_pitch_bend = true;
+  }
+  assert(rejected_pitch_bend);
+
   logo_midi::MusicEngine timing_engine;
   timing_engine.set_gate(0.8);
   timing_engine.note(60, 1.0);

@@ -1,0 +1,16 @@
+; Pitch bend values use the MIDI 14-bit range: 0 down, 8192 center, 16383 up.
+; The instrument's configured pitch-bend range determines the semitone change.
+TEMPO 100
+CHANNEL 1
+VELOCITY 92
+GATE 0.9
+
+PITCHBEND 8192
+NOTE 60 1
+PITCHBEND 12288
+NOTE 60 1
+PITCHBEND 8192
+NOTE 67 1
+PITCHBEND 4096
+NOTE 67 1
+PITCHBEND 8192

@@ -36,6 +36,36 @@ void compiles_music_commands_and_waits() {
           "the active script tempo should be recorded");
 }
 
+void compiles_pitchbend_values_and_rejects_out_of_range_values() {
+  const auto engine = logo_midi::compile_music_script(
+      "CHANNEL 3\n"
+      "PITCHBEND 8192\n"
+      "PITCHBEND 0\n"
+      "PITCHBEND 16383\n"
+      "REST 0.25\n");
+  require(engine.events().size() == 3,
+          "PITCHBEND should emit one MIDI event per command");
+  require(engine.events()[0].status == 0xe2 &&
+              engine.events()[0].data1 == 0 &&
+              engine.events()[0].data2 == 64,
+          "8192 should emit the centered pitch-bend value on channel 3");
+  require(engine.events()[1].data1 == 0 && engine.events()[1].data2 == 0,
+          "zero should emit maximum downward pitch bend");
+  require(engine.events()[2].data1 == 127 && engine.events()[2].data2 == 127,
+          "16383 should emit maximum upward pitch bend");
+
+  try {
+    (void)logo_midi::compile_music_script("PITCHBEND 16384\nNOTE 60 1\n");
+  } catch (const std::runtime_error& error) {
+    const std::string message = error.what();
+    require(message.find("Line 1:") == 0 &&
+                message.find("between 0 and 16383") != std::string::npos,
+            "out-of-range pitch bend should report its source line and range");
+    return;
+  }
+  throw std::runtime_error("out-of-range pitch bend should fail");
+}
+
 void rejects_invalid_commands_with_line_number() {
   try {
     (void)logo_midi::compile_music_script("NOTE 60 1\nBAD 2\n");
@@ -342,6 +372,7 @@ void bounds_forever_loops_for_offline_rendering() {
 int main() {
   try {
     compiles_music_commands_and_waits();
+    compiles_pitchbend_values_and_rejects_out_of_range_values();
     rejects_invalid_commands_with_line_number();
     records_tempo_changes_for_realtime_playback();
     compiles_steal_and_anticipate_commands();

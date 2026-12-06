@@ -137,6 +137,48 @@ NODE *lmusicrest(NODE *args)
     return Unbound;
 }
 
+NODE *lmusicsteal(NODE *args)
+{
+    FLONUM beats = positive_flonum_arg(car(args));
+    if (NOT_THROWING)
+    {
+        try
+        {
+            logo_midi::MusicCommandSink *sink = active_sink();
+            if (sink != nullptr)
+            {
+                sink->steal(beats);
+            }
+        }
+        catch (const std::exception &)
+        {
+            return music_error();
+        }
+    }
+    return Unbound;
+}
+
+NODE *lmusicanticipate(NODE *args)
+{
+    FLONUM beats = positive_flonum_arg(car(args));
+    if (NOT_THROWING)
+    {
+        try
+        {
+            logo_midi::MusicCommandSink *sink = active_sink();
+            if (sink != nullptr)
+            {
+                sink->anticipate(beats);
+            }
+        }
+        catch (const std::exception &)
+        {
+            return music_error();
+        }
+    }
+    return Unbound;
+}
+
 NODE *lmusiccc(NODE *args)
 {
     NODE *controller = ranged_integer_arg(args, 0, 127);
@@ -171,6 +213,27 @@ NODE *lmusicprogram(NODE *args)
             if (sink != nullptr)
             {
                 sink->program_change(static_cast<int>(getint(program)));
+            }
+        }
+        catch (const std::exception &)
+        {
+            return music_error();
+        }
+    }
+    return Unbound;
+}
+
+NODE *lmusicpitchbend(NODE *args)
+{
+    NODE *value = ranged_integer_arg(args, 0, 16383);
+    if (NOT_THROWING)
+    {
+        try
+        {
+            logo_midi::MusicCommandSink *sink = active_sink();
+            if (sink != nullptr)
+            {
+                sink->pitch_bend(static_cast<int>(getint(value)));
             }
         }
         catch (const std::exception &)
@@ -248,27 +311,6 @@ NODE *lmusicgate(NODE *args)
     return Unbound;
 }
 
-NODE *lmusicswing(NODE *args)
-{
-    FLONUM first_eighth_percent = positive_flonum_arg(car(args));
-    if (NOT_THROWING)
-    {
-        try
-        {
-            logo_midi::MusicCommandSink *sink = active_sink();
-            if (sink != nullptr)
-            {
-                sink->set_swing(first_eighth_percent);
-            }
-        }
-        catch (const std::exception &)
-        {
-            return music_error();
-        }
-    }
-    return Unbound;
-}
-
 NODE *lmusictempo(NODE *args)
 {
     FLONUM tempo = positive_flonum_arg(car(args));
@@ -280,6 +322,27 @@ NODE *lmusictempo(NODE *args)
             if (sink != nullptr)
             {
                 sink->set_tempo(tempo);
+            }
+        }
+        catch (const std::exception &)
+        {
+            return music_error();
+        }
+    }
+    return Unbound;
+}
+
+NODE *lmusicswing(NODE *args)
+{
+    FLONUM first_eighth_percent = positive_flonum_arg(car(args));
+    if (NOT_THROWING)
+    {
+        try
+        {
+            logo_midi::MusicCommandSink *sink = active_sink();
+            if (sink != nullptr)
+            {
+                sink->set_swing(first_eighth_percent);
             }
         }
         catch (const std::exception &)

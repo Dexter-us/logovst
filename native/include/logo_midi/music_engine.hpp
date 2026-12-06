@@ -34,6 +34,7 @@ class MusicEngine final : public MusicCommandSink {
   void wait(double logo_ticks);
   void control_change(int controller, int value) override;
   void program_change(int program) override;
+  void pitch_bend(int value) override;
 
   void set_velocity(int value) override;
   void set_channel(int one_based_channel) override;

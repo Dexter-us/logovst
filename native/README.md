@@ -37,9 +37,9 @@ This Windows target has not yet been compiled or tested here. Durations are
 quarter-note beats.
 
 The original interpreter's primitive table now includes `NOTE`, `CHORD`,
-`REST`, `VELOCITY`, `CHANNEL`, `GATE`, `CC`, `PROGRAM`, `TEMPO`, and `SWING`.
+`REST`, `VELOCITY`, `CHANNEL`, `GATE`, `CC`, `PROGRAM`, `TEMPO`, `SWING`, and `PITCHBEND`.
 They send events through a scoped host interface instead of talking to a MIDI
-device. `SWING 58` gives a 58/42 eighth-note pair; `SWING 50` is straight.
+device. `SWING 58` gives a 58/42 eighth-note pair; `SWING 50` is straight. `PITCHBEND` sends a raw 14-bit MIDI value from 0 to 16383, with 8192 centered; the receiving instrument sets its semitone range.
 `SYNC` is deliberately a plugin/DAW setting, not a command-line MIDI-file
 setting.
 
