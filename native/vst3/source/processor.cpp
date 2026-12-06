@@ -216,8 +216,14 @@ Steinberg::tresult PLUGIN_API Processor::process(
           std::memory_order_acquire)) {
     if (update->clear) {
       active_script_.reset();
+      script_elapsed_seconds_ = 0.0;
+      script_origin_pending_ = false;
+      script_have_last_playhead_beat_ = false;
     } else {
       active_script_ = update->engine;
+      script_elapsed_seconds_ = 0.0;
+      script_origin_pending_ = true;
+      script_have_last_playhead_beat_ = false;
     }
   }
   if (data.inputParameterChanges != nullptr) {
@@ -241,7 +247,12 @@ Steinberg::tresult PLUGIN_API Processor::process(
               std::clamp(static_cast<int>(std::lround(value * 2.0)), 0, 2);
           break;
         case kDawTempoSyncId:
-          sync_to_daw_ = value >= 0.5;
+          if (sync_to_daw_ != (value >= 0.5)) {
+            sync_to_daw_ = value >= 0.5;
+            script_elapsed_seconds_ = 0.0;
+            script_origin_pending_ = active_script_ != nullptr;
+            script_have_last_playhead_beat_ = false;
+          }
           break;
         case kInternalTempoId:
           internal_tempo_ = normalized_to_tempo(value);
@@ -251,6 +262,9 @@ Steinberg::tresult PLUGIN_API Processor::process(
     if (selected_pattern != pattern_) {
       buildPattern(selected_pattern);
       active_script_.reset();
+      script_elapsed_seconds_ = 0.0;
+      script_origin_pending_ = false;
+      script_have_last_playhead_beat_ = false;
     }
   }
 
@@ -285,7 +299,19 @@ Steinberg::tresult PLUGIN_API Processor::process(
         context->tempo <= 0.0) {
       return Steinberg::kResultOk;
     }
-    const double start_beat = context->projectTimeMusic;
+    const double playhead_beat = context->projectTimeMusic;
+    if (active_script_) {
+      if (script_origin_pending_ ||
+          (script_have_last_playhead_beat_ &&
+           playhead_beat < script_last_playhead_beat_ - 1e-6)) {
+        script_origin_beat_ = playhead_beat;
+        script_origin_pending_ = false;
+      }
+      script_last_playhead_beat_ = playhead_beat;
+      script_have_last_playhead_beat_ = true;
+    }
+    const double start_beat =
+        active_script_ ? playhead_beat - script_origin_beat_ : playhead_beat;
     const double beats_per_sample = context->tempo / (60.0 * sample_rate);
     const double end_beat = start_beat + data.numSamples * beats_per_sample;
     const auto first_cycle = static_cast<Steinberg::int64>(
@@ -324,7 +350,8 @@ Steinberg::tresult PLUGIN_API Processor::process(
     fallback_samples_ += data.numSamples;
   }
   const double start_seconds =
-      static_cast<double>(absolute_sample) / sample_rate;
+      active_script_ ? script_elapsed_seconds_
+                     : static_cast<double>(absolute_sample) / sample_rate;
   const double end_seconds =
       start_seconds + static_cast<double>(data.numSamples) / sample_rate;
   const double cycle_seconds = beat_to_seconds(scheduled_engine, cycle_beats);
@@ -357,7 +384,12 @@ Steinberg::tresult PLUGIN_API Processor::process(
       }
     }
   }
-  return flushScheduledEvents(data.outputEvents);
+  const auto result = flushScheduledEvents(data.outputEvents);
+  if (active_script_) {
+    script_elapsed_seconds_ +=
+        static_cast<double>(data.numSamples) / sample_rate;
+  }
+  return result;
 }
 
 }  // namespace LogoMidi

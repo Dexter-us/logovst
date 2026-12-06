@@ -372,10 +372,7 @@ void LogoWorkspaceView::run_program() {
     if (controller_->sendMusicScript(script) != Steinberg::kResultOk) {
       throw std::runtime_error("Could not send the music script to the DAW.");
     }
-    status_label_->setText(
-        ("Sent " + std::to_string(music.events().size()) +
-         " MIDI event(s) to the DAW. Start playback to hear the loop.")
-            .c_str());
+    status_label_->setText("Script loaded. Start transport to output MIDI.");
   } catch (const std::exception& error) {
     status_label_->setText(error.what());
   }

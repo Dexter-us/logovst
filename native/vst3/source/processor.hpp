@@ -46,9 +46,14 @@ class Processor final : public Steinberg::Vst::AudioEffect {
   std::shared_ptr<const ScriptUpdate> pending_update_;
   double cycle_beats_ = 4.0;
   double sample_rate_ = 44100.0;
+  double script_elapsed_seconds_ = 0.0;
+  double script_origin_beat_ = 0.0;
+  double script_last_playhead_beat_ = 0.0;
   std::atomic<double> internal_tempo_{120.0};
   Steinberg::int32 pattern_ = 0;
   bool sync_to_daw_ = false;
+  bool script_origin_pending_ = false;
+  bool script_have_last_playhead_beat_ = false;
   Steinberg::int64 fallback_samples_ = 0;
   std::vector<ScheduledEvent> scheduled_events_;
 };
