@@ -39,6 +39,7 @@ class MusicEngine final : public MusicCommandSink {
   void set_channel(int one_based_channel) override;
   void set_gate(double proportion) override;
   void set_tempo(double beats_per_minute) override;
+  void set_ratchet(double subdivision_density, RatchetMode mode) override;
 
   double beat_position() const noexcept { return beat_position_; }
   double tempo() const noexcept { return tempo_bpm_; }
@@ -54,9 +55,15 @@ class MusicEngine final : public MusicCommandSink {
   void write_midi_file(const std::filesystem::path& path) const;
 
  private:
+  struct RatchetSchedule {
+    int hit_count = 1;
+    double spacing = 0.0;
+  };
+
   static void require_range(int value, int minimum, int maximum,
                             const char* label);
   static void require_duration(double duration);
+  RatchetSchedule consume_ratchet(double duration);
   void add_event(double beat, std::uint8_t message, int data1, int data2);
   void advance(double duration);
 
@@ -66,6 +73,9 @@ class MusicEngine final : public MusicCommandSink {
   double tempo_bpm_ = 120.0;
   double gate_ = 0.8;
   double pending_anticipation_ = 0.0;
+  double pending_ratchet_density_ = 1.0;
+  RatchetMode pending_ratchet_mode_ = RatchetMode::kAddFractionalHit;
+  bool ratchet_pending_ = false;
   int velocity_ = 96;
   int channel_ = 0;
   std::vector<std::size_t> last_note_off_events_;

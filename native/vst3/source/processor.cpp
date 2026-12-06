@@ -261,10 +261,6 @@ Steinberg::tresult PLUGIN_API Processor::process(
     }
     if (selected_pattern != pattern_) {
       buildPattern(selected_pattern);
-      active_script_.reset();
-      script_elapsed_seconds_ = 0.0;
-      script_origin_pending_ = false;
-      script_have_last_playhead_beat_ = false;
     }
   }
 

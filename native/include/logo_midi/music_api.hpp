@@ -2,6 +2,11 @@
 
 namespace logo_midi {
 
+enum class RatchetMode {
+  kAddFractionalHit,
+  kSpacingOnly,
+};
+
 class MusicCommandSink {
  public:
   virtual ~MusicCommandSink() = default;
@@ -17,6 +22,7 @@ class MusicCommandSink {
   virtual void set_channel(int one_based_channel) = 0;
   virtual void set_gate(double proportion) = 0;
   virtual void set_tempo(double beats_per_minute) = 0;
+  virtual void set_ratchet(double subdivision_density, RatchetMode mode) = 0;
 };
 
 class ScopedMusicCommandSink {

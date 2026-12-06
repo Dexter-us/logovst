@@ -5,6 +5,7 @@
 #include <iostream>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -72,6 +73,128 @@ void compiles_steal_and_anticipate_commands() {
           "STEAL should lengthen the previous note's release");
   require(std::abs(engine.events()[3].beat - 1.7) < 1e-9,
           "the anticipated note duration should start from its earlier onset");
+}
+
+void maps_scale_degrees_for_major_and_minor_keys() {
+  const auto engine = logo_midi::compile_music_script(
+      "KEY C MAJOR\n"
+      "NOTE DEGREE 1 0.25\n"
+      "NOTE DEGREE 3 0.25\n"
+      "NOTE DEGREE 5 0.25\n"
+      "NOTE DEGREE 8 0.25\n"
+      "CHORD [DEGREE 1 DEGREE 3 DEGREE 5] 0.25\n"
+      "KEY A MINOR\n"
+      "NOTE DEGREE 1 0.25\n"
+      "NOTE DEGREE 3 0.25\n"
+      "NOTE 60 0.25\n"
+      "KEY F# MINOR\n"
+      "NOTE DEGREE 3 0.25\n");
+  std::vector<int> pitches;
+  for (const auto& event : engine.events()) {
+    if ((event.status & 0xf0) == 0x90 && event.data2 > 0) {
+      pitches.push_back(event.data1);
+    }
+  }
+  const std::vector<int> expected{60, 64, 67, 72, 60, 64,
+                                  67, 69, 72, 60, 69};
+  require(pitches == expected,
+          "scale degrees should follow the selected major or minor key");
+}
+
+void ratchet_commands_keep_note_duration_and_use_fractional_spacing() {
+  const auto full = logo_midi::compile_music_script(
+      "GATE 0.8\n"
+      "RATCHET 4.1\n"
+      "NOTE 60 1\n"
+      "NOTE 62 1\n");
+  std::vector<double> full_onsets;
+  std::vector<double> full_offsets;
+  int second_note_onsets = 0;
+  for (const auto& event : full.events()) {
+    const auto family = event.status & 0xf0;
+    if (event.data1 == 60 && family == 0x90 && event.data2 > 0) {
+      full_onsets.push_back(event.beat);
+    } else if (event.data1 == 60 && family == 0x80) {
+      full_offsets.push_back(event.beat);
+    } else if (event.data1 == 62 && family == 0x90 && event.data2 > 0) {
+      ++second_note_onsets;
+      require(std::abs(event.beat - 1.0) < 1e-9,
+              "ratchets must not move the next note or shorten the phrase");
+    }
+  }
+  require(full.beat_position() == 2.0 && full_onsets.size() == 5 &&
+              full_offsets.size() == 5 && second_note_onsets == 1,
+          "RATCHET 4.1 should make five hits without changing note duration");
+  for (std::size_t hit = 0; hit < full_onsets.size(); ++hit) {
+    require(std::abs(full_onsets[hit] - static_cast<double>(hit) / 4.1) <
+                1e-9,
+            "RATCHET hit spacing should use the fractional density");
+  }
+  require(std::abs(full_offsets.back() - 1.0) < 1e-9,
+          "the final RATCHET note-off must not pass the note boundary");
+
+  const auto spacing = logo_midi::compile_music_script(
+      "GATE 0.8\n"
+      "RATCHETSPACING 4.1\n"
+      "NOTE 60 1\n");
+  std::vector<double> spacing_onsets;
+  std::vector<double> spacing_offsets;
+  for (const auto& event : spacing.events()) {
+    const auto family = event.status & 0xf0;
+    if (event.data1 == 60 && family == 0x90 && event.data2 > 0) {
+      spacing_onsets.push_back(event.beat);
+    } else if (event.data1 == 60 && family == 0x80) {
+      spacing_offsets.push_back(event.beat);
+    }
+  }
+  require(spacing.beat_position() == 1.0 && spacing_onsets.size() == 4 &&
+              spacing_offsets.size() == 4,
+          "RATCHETSPACING 4.1 should keep four whole hits");
+  for (std::size_t hit = 0; hit < spacing_onsets.size(); ++hit) {
+    require(std::abs(spacing_onsets[hit] - static_cast<double>(hit) / 4.1) <
+                1e-9,
+            "RATCHETSPACING should use the fractional density");
+  }
+  require(spacing_offsets.back() < 1.0,
+          "RATCHETSPACING should leave its unused note tail silent");
+
+  const auto integer = logo_midi::compile_music_script(
+      "RATCHET 4.0\nNOTE 60 1\n");
+  int integer_onsets = 0;
+  for (const auto& event : integer.events()) {
+    if ((event.status & 0xf0) == 0x90 && event.data2 > 0) ++integer_onsets;
+  }
+  require(integer_onsets == 4, "RATCHET 4.0 should mean exactly four hits");
+}
+
+void ratchets_repeat_chords_and_reject_invalid_density() {
+  const auto engine = logo_midi::compile_music_script(
+      "RATCHET 2\n"
+      "CHORD [60 64] 1\n"
+      "NOTE 67 1\n");
+  int chord_hits = 0;
+  int following_note_hits = 0;
+  for (const auto& event : engine.events()) {
+    if ((event.status & 0xf0) != 0x90 || event.data2 == 0) continue;
+    if (event.data1 == 60 || event.data1 == 64) ++chord_hits;
+    if (event.data1 == 67) ++following_note_hits;
+  }
+  require(chord_hits == 4 && following_note_hits == 1,
+          "ratchets should repeat chords and reset before the next note");
+
+  for (const auto* script : {"RATCHET 0.5\nNOTE 60 1\n",
+                             "RATCHETSPACING 65\nNOTE 60 1\n"}) {
+    try {
+      (void)logo_midi::compile_music_script(script);
+    } catch (const std::runtime_error& error) {
+      const std::string message = error.what();
+      require(message.find("Line 1:") == 0 &&
+                  message.find("between 1 and 64") != std::string::npos,
+              "invalid ratchet density should report a clear source line");
+      continue;
+    }
+    throw std::runtime_error("invalid ratchet density should fail");
+  }
 }
 
 void supports_random_notes_in_numeric_expressions() {
@@ -183,6 +306,9 @@ int main() {
     rejects_invalid_commands_with_line_number();
     records_tempo_changes_for_realtime_playback();
     compiles_steal_and_anticipate_commands();
+    maps_scale_degrees_for_major_and_minor_keys();
+    ratchet_commands_keep_note_duration_and_use_fractional_spacing();
+    ratchets_repeat_chords_and_reject_invalid_density();
     supports_random_notes_in_numeric_expressions();
     supports_numeric_variables_and_logo_reporters();
     supports_words_lists_reporter_procedures_and_control_flow();

@@ -106,6 +106,15 @@ if(LOGO_MIDI_BUILD_TESTS)
       -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_music_smoke.cmake
   )
   add_test(
+    NAME logo_midi_cli_scale_ratchet_tests
+    COMMAND ${CMAKE_COMMAND}
+      -DLOGO_MIDI_EXECUTABLE=$<TARGET_FILE:logo-midi>
+      -DMUSIC_SCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/examples/scale-and-ratchet.lgo
+      -DTEST_OUTPUT=${CMAKE_CURRENT_BINARY_DIR}/cli-scale-ratchet-test.mid
+      "-DEXPECTED_SUMMARY=across 6 beats at 110 BPM"
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_music_smoke.cmake
+  )
+  add_test(
     NAME logo_midi_cli_graphics_tour_tests
     COMMAND ${CMAKE_COMMAND}
       -DLOGO_MIDI_EXECUTABLE=$<TARGET_FILE:logo-midi>

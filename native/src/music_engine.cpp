@@ -79,6 +79,27 @@ void MusicEngine::advance(double duration) {
   }
 }
 
+MusicEngine::RatchetSchedule MusicEngine::consume_ratchet(double duration) {
+  if (!ratchet_pending_) {
+    return {1, duration};
+  }
+
+  const double density = pending_ratchet_density_;
+  const double hit_count =
+      pending_ratchet_mode_ == RatchetMode::kAddFractionalHit
+          ? std::ceil(density)
+          : std::floor(density);
+  ratchet_pending_ = false;
+  pending_ratchet_density_ = 1.0;
+
+  const double spacing = duration / density;
+  if (!std::isfinite(spacing) || spacing <= 0.0) {
+    throw std::invalid_argument(
+        "Ratchet spacing must be a finite duration greater than zero.");
+  }
+  return {static_cast<int>(hit_count), spacing};
+}
+
 void MusicEngine::note(int pitch, double duration) {
   require_range(pitch, 0, 127, "Pitch");
   require_duration(duration);
@@ -87,10 +108,17 @@ void MusicEngine::note(int pitch, double duration) {
     throw std::invalid_argument(
         "ANTICIPATE cannot move a note before the start of the timeline.");
   }
+  const auto ratchet = consume_ratchet(duration);
+  const double end = onset + duration;
   last_note_off_events_.clear();
-  add_event(onset, 0x90, pitch, velocity_);
-  add_event(onset + duration * gate_, 0x80, pitch, 0);
-  last_note_off_events_.push_back(events_.size() - 1);
+  for (int hit = 0; hit < ratchet.hit_count; ++hit) {
+    const double hit_onset = onset + static_cast<double>(hit) * ratchet.spacing;
+    if (hit_onset >= end) break;
+    add_event(hit_onset, 0x90, pitch, velocity_);
+    add_event(std::min(hit_onset + ratchet.spacing * gate_, end), 0x80, pitch,
+              0);
+    last_note_off_events_.push_back(events_.size() - 1);
+  }
   pending_anticipation_ = 0.0;
   advance(duration);
 }
@@ -108,13 +136,20 @@ void MusicEngine::chord(const std::vector<int>& pitches, double duration) {
     throw std::invalid_argument(
         "ANTICIPATE cannot move a chord before the start of the timeline.");
   }
+  const auto ratchet = consume_ratchet(duration);
+  const double end = onset + duration;
   last_note_off_events_.clear();
-  for (const int pitch : pitches) {
-    add_event(onset, 0x90, pitch, velocity_);
-  }
-  for (const int pitch : pitches) {
-    add_event(onset + duration * gate_, 0x80, pitch, 0);
-    last_note_off_events_.push_back(events_.size() - 1);
+  for (int hit = 0; hit < ratchet.hit_count; ++hit) {
+    const double hit_onset = onset + static_cast<double>(hit) * ratchet.spacing;
+    if (hit_onset >= end) break;
+    for (const int pitch : pitches) {
+      add_event(hit_onset, 0x90, pitch, velocity_);
+    }
+    const double release = std::min(hit_onset + ratchet.spacing * gate_, end);
+    for (const int pitch : pitches) {
+      add_event(release, 0x80, pitch, 0);
+      last_note_off_events_.push_back(events_.size() - 1);
+    }
   }
   pending_anticipation_ = 0.0;
   advance(duration);
@@ -224,6 +259,17 @@ void MusicEngine::set_tempo(double beats_per_minute) {
   } else {
     tempo_changes_.push_back({beat_position_, tempo_bpm_});
   }
+}
+
+void MusicEngine::set_ratchet(double subdivision_density, RatchetMode mode) {
+  if (!std::isfinite(subdivision_density) || subdivision_density < 1.0 ||
+      subdivision_density > 64.0) {
+    throw std::invalid_argument(
+        "Ratchet density must be between 1 and 64, inclusive.");
+  }
+  pending_ratchet_density_ = subdivision_density;
+  pending_ratchet_mode_ = mode;
+  ratchet_pending_ = true;
 }
 
 void MusicEngine::write_midi_file(const std::filesystem::path& path) const {
