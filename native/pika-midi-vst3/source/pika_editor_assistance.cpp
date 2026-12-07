@@ -257,7 +257,6 @@ std::vector<PikaSyntaxSpan> highlight_python_script(std::u32string_view text) {
 
     if (character == U'(' || character == U'[' || character == U'{') {
       brackets.push_back({character, position});
-      add_span(position, 1, bracket_kind(brackets.size() - 1));
       ++position;
       continue;
     }

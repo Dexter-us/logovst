@@ -57,6 +57,11 @@ void test_editor_assistance() {
   require(has_kind_at(script.find(U"# kick"),
                       PikaMidi::PikaSyntaxKind::Comment),
           "Python comments should be highlighted");
+  for (std::size_t index = 1; index < spans.size(); ++index) {
+    const auto& previous = spans[index - 1];
+    require(previous.start + previous.length <= spans[index].start,
+            "Python syntax spans must not overlap when rendered");
+  }
 
   const auto suggestions = PikaMidi::find_pika_commands("music.ra", 4);
   require(suggestions.size() == 2 &&
