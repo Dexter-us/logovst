@@ -1,3 +1,5 @@
+project(pylogo_groove VERSION 0.1.0 LANGUAGES C CXX)
+
 set(PIKA_PROJECT_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
 set(PIKA_GENERATED_DIR "${PIKA_PROJECT_DIR}/pikapython-generated")
 set(PIKA_SOURCE_MANIFEST "${PIKA_GENERATED_DIR}/source-manifest.json")
