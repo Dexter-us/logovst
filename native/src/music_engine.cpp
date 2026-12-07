@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <fstream>
+#include <iterator>
 #include <limits>
 #include <stdexcept>
 #include <string>
@@ -48,7 +49,29 @@ std::uint32_t beat_to_tick(double beat) {
   return static_cast<std::uint32_t>(std::llround(ticks));
 }
 
+double apply_swing(double beat, double first_eighth_ratio) {
+  const double whole_beats = std::floor(beat);
+  const double eighth_position = beat - whole_beats;
+  if (eighth_position <= 0.5) {
+    return whole_beats + eighth_position * first_eighth_ratio * 2.0;
+  }
+  return whole_beats + first_eighth_ratio +
+         (eighth_position - 0.5) * (1.0 - first_eighth_ratio) * 2.0;
+}
+
 }  // namespace
+
+double MusicEngine::swung_beat(double beat) const {
+  const auto next_swing = std::upper_bound(
+      swing_changes_.begin(), swing_changes_.end(), beat,
+      [](double event_beat, const SwingChange& change) {
+        return event_beat < change.beat;
+      });
+  const auto& swing = next_swing == swing_changes_.begin()
+                          ? swing_changes_.front()
+                          : *std::prev(next_swing);
+  return apply_swing(beat, swing.first_eighth_ratio);
+}
 
 void MusicEngine::require_range(int value, int minimum, int maximum,
                                 const char* label) {
@@ -79,6 +102,27 @@ void MusicEngine::advance(double duration) {
   }
 }
 
+MusicEngine::RatchetSchedule MusicEngine::consume_ratchet(double duration) {
+  if (!ratchet_pending_) {
+    return {1, duration};
+  }
+
+  const double density = pending_ratchet_density_;
+  const double hit_count =
+      pending_ratchet_mode_ == RatchetMode::kAddFractionalHit
+          ? std::ceil(density)
+          : std::floor(density);
+  ratchet_pending_ = false;
+  pending_ratchet_density_ = 1.0;
+
+  const double spacing = duration / density;
+  if (!std::isfinite(spacing) || spacing <= 0.0) {
+    throw std::invalid_argument(
+        "Ratchet spacing must be a finite duration greater than zero.");
+  }
+  return {static_cast<int>(hit_count), spacing};
+}
+
 void MusicEngine::note(int pitch, double duration) {
   require_range(pitch, 0, 127, "Pitch");
   require_duration(duration);
@@ -87,10 +131,18 @@ void MusicEngine::note(int pitch, double duration) {
     throw std::invalid_argument(
         "ANTICIPATE cannot move a note before the start of the timeline.");
   }
+  const auto ratchet = consume_ratchet(duration);
+  const double end = onset + duration;
   last_note_off_events_.clear();
-  add_event(onset, 0x90, pitch, velocity_);
-  add_event(onset + duration * gate_, 0x80, pitch, 0);
-  last_note_off_events_.push_back(events_.size() - 1);
+  last_pitch_bend_reset_events_.clear();
+  for (int hit = 0; hit < ratchet.hit_count; ++hit) {
+    const double hit_onset = onset + static_cast<double>(hit) * ratchet.spacing;
+    if (hit_onset >= end) break;
+    add_event(hit_onset, 0x90, pitch, velocity_);
+    add_event(std::min(hit_onset + ratchet.spacing * gate_, end), 0x80, pitch,
+              0);
+    last_note_off_events_.push_back(events_.size() - 1);
+  }
   pending_anticipation_ = 0.0;
   advance(duration);
 }
@@ -108,13 +160,21 @@ void MusicEngine::chord(const std::vector<int>& pitches, double duration) {
     throw std::invalid_argument(
         "ANTICIPATE cannot move a chord before the start of the timeline.");
   }
+  const auto ratchet = consume_ratchet(duration);
+  const double end = onset + duration;
   last_note_off_events_.clear();
-  for (const int pitch : pitches) {
-    add_event(onset, 0x90, pitch, velocity_);
-  }
-  for (const int pitch : pitches) {
-    add_event(onset + duration * gate_, 0x80, pitch, 0);
-    last_note_off_events_.push_back(events_.size() - 1);
+  last_pitch_bend_reset_events_.clear();
+  for (int hit = 0; hit < ratchet.hit_count; ++hit) {
+    const double hit_onset = onset + static_cast<double>(hit) * ratchet.spacing;
+    if (hit_onset >= end) break;
+    for (const int pitch : pitches) {
+      add_event(hit_onset, 0x90, pitch, velocity_);
+    }
+    const double release = std::min(hit_onset + ratchet.spacing * gate_, end);
+    for (const int pitch : pitches) {
+      add_event(release, 0x80, pitch, 0);
+      last_note_off_events_.push_back(events_.size() - 1);
+    }
   }
   pending_anticipation_ = 0.0;
   advance(duration);
@@ -143,6 +203,24 @@ void MusicEngine::steal(double beats) {
       throw std::overflow_error("Note duration exceeded the supported range.");
     }
   }
+  for (const auto index : last_pitch_bend_reset_events_) {
+    events_.at(index).beat += beats;
+    if (!std::isfinite(events_.at(index).beat)) {
+      throw std::overflow_error("Pitch-bend reset exceeded the supported range.");
+    }
+  }
+}
+
+void MusicEngine::extend(double beats) {
+  require_duration(beats);
+  if (last_note_off_events_.empty()) {
+    throw std::invalid_argument("EXTEND must follow a NOTE or CHORD.");
+  }
+  if (!std::isfinite(beat_position_ + beats)) {
+    throw std::overflow_error("Musical timeline exceeded its supported range.");
+  }
+  steal(beats);
+  advance(beats);
 }
 
 void MusicEngine::anticipate(double beats) {
@@ -155,6 +233,13 @@ void MusicEngine::anticipate(double beats) {
 }
 
 void MusicEngine::sort_events() {
+  if (!swing_applied_) {
+    for (auto& event : events_) {
+      event.beat = swung_beat(event.beat);
+    }
+    swing_applied_ = true;
+  }
+
   const auto priority = [](const MidiEvent& event) {
     const auto family = event.status & 0xf0;
     return family == 0x80 || (family == 0x90 && event.data2 == 0) ? 0 : 1;
@@ -195,6 +280,70 @@ void MusicEngine::program_change(int program) {
   add_event(beat_position_, 0xc0, program, 0);
 }
 
+void MusicEngine::pitch_bend(int value) {
+  require_range(value, 0, 16383, "Pitch bend");
+  add_event(beat_position_, 0xe0, value & 0x7f, (value >> 7) & 0x7f);
+}
+
+void MusicEngine::slide(int start_pitch, int end_pitch, double duration) {
+  require_range(start_pitch, 0, 127, "Slide start pitch");
+  require_range(end_pitch, 0, 127, "Slide end pitch");
+  require_duration(duration);
+  if (ratchet_pending_) {
+    throw std::invalid_argument("RATCHET cannot be combined with SLIDE.");
+  }
+
+  const double onset = beat_position_ - pending_anticipation_;
+  if (onset < 0.0) {
+    throw std::invalid_argument(
+        "ANTICIPATE cannot move a slide before the start of the timeline.");
+  }
+  const double sounding_duration = duration * gate_;
+  const double release = onset + sounding_duration;
+  const double end = onset + duration;
+  if (!std::isfinite(release) || !std::isfinite(end)) {
+    throw std::overflow_error("Slide duration exceeded the supported range.");
+  }
+
+  last_note_off_events_.clear();
+  last_pitch_bend_reset_events_.clear();
+  pending_anticipation_ = 0.0;
+
+  // A MIDI pitch wheel is channel-wide. Center it before the note, then ramp
+  // at 48 points per beat (about 10 ms per point at 120 BPM).
+  add_event(onset, 0xe0, 0, 64);
+  add_event(onset, 0x90, start_pitch, velocity_);
+
+  if (start_pitch != end_pitch) {
+    constexpr double kSlideStepsPerBeat = 48.0;
+    constexpr int kMaximumSlideSteps = 4096;
+    const double requested_steps =
+        std::ceil(sounding_duration * kSlideStepsPerBeat);
+    const int steps =
+        requested_steps >= kMaximumSlideSteps
+            ? kMaximumSlideSteps
+            : std::max(1, static_cast<int>(requested_steps));
+    const int target_bend = end_pitch > start_pitch ? 16383 : 0;
+    const double final_bend_beat =
+        std::max(onset, release - 1.0 / kTicksPerBeat);
+
+    for (int step = 1; step <= steps; ++step) {
+      const double progress = static_cast<double>(step) / steps;
+      const int bend = static_cast<int>(std::lround(
+          8192.0 + (target_bend - 8192.0) * progress));
+      const double bend_beat =
+          step == steps ? final_bend_beat : onset + sounding_duration * progress;
+      add_event(bend_beat, 0xe0, bend & 0x7f, (bend >> 7) & 0x7f);
+    }
+  }
+
+  add_event(release, 0x80, start_pitch, 0);
+  last_note_off_events_.push_back(events_.size() - 1);
+  add_event(end, 0xe0, 0, 64);
+  last_pitch_bend_reset_events_.push_back(events_.size() - 1);
+  advance(duration);
+}
+
 void MusicEngine::set_velocity(int value) {
   require_range(value, 1, 127, "Velocity");
   velocity_ = value;
@@ -223,6 +372,33 @@ void MusicEngine::set_tempo(double beats_per_minute) {
     tempo_changes_.back().beats_per_minute = tempo_bpm_;
   } else {
     tempo_changes_.push_back({beat_position_, tempo_bpm_});
+  }
+}
+
+void MusicEngine::set_ratchet(double subdivision_density, RatchetMode mode) {
+  if (!std::isfinite(subdivision_density) || subdivision_density < 1.0 ||
+      subdivision_density > 64.0) {
+    throw std::invalid_argument(
+        "Ratchet density must be between 1 and 64, inclusive.");
+  }
+  pending_ratchet_density_ = subdivision_density;
+  pending_ratchet_mode_ = mode;
+  ratchet_pending_ = true;
+}
+
+void MusicEngine::set_swing(double first_eighth_percent) {
+  if (!std::isfinite(first_eighth_percent) || first_eighth_percent < 50.0 ||
+      first_eighth_percent > 75.0) {
+    throw std::invalid_argument(
+        "Swing must be between 50 and 75 percent, inclusive.");
+  }
+
+  const SwingChange change{beat_position_, first_eighth_percent / 100.0};
+  if (!swing_changes_.empty() &&
+      swing_changes_.back().beat == beat_position_) {
+    swing_changes_.back() = change;
+  } else {
+    swing_changes_.push_back(change);
   }
 }
 
@@ -255,9 +431,11 @@ void MusicEngine::write_midi_file(const std::filesystem::path& path) const {
     if ((event.status & 0xf0) != 0xc0) {
       message.push_back(event.data2);
     }
+    const double event_beat =
+        swing_applied_ ? event.beat : swung_beat(event.beat);
     encoded.push_back(
-        {beat_to_tick(event.beat), static_cast<std::uint8_t>(is_note_off ? 1 : 2),
-         std::move(message)});
+        {beat_to_tick(event_beat),
+         static_cast<std::uint8_t>(is_note_off ? 1 : 2), std::move(message)});
   }
 
   std::stable_sort(encoded.begin(), encoded.end(),

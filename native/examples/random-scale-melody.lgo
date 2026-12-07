@@ -1,0 +1,12 @@
+; Seeded, repeatable melody using random notes from A natural minor.
+RERANDOM 42
+TEMPO 112
+CHANNEL 1
+VELOCITY 88
+GATE 0.78
+KEY A MINOR
+
+REPEAT 8 [
+  NOTE DEGREE (1 + RANDOM 7) 0.5
+]
+CHORD [DEGREE 1 DEGREE 3 DEGREE 5] 2

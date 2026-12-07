@@ -212,7 +212,9 @@ bool is_valid_name(const std::string& name) {
 bool is_builtin_name(const std::string& name) {
   static const std::vector<std::string> names = {
       "TEMPO", "WAIT", "VELOCITY", "CHANNEL", "GATE", "REST", "PROGRAM",
-      "NOTE", "CHORD", "CC", "STEAL", "ANTICIPATE", "SYNC", "MAKE",
+      "PITCHBEND",
+      "NOTE", "CHORD", "CC", "STEAL", "EXTEND", "ANTICIPATE", "RATCHET",
+      "RATCHETSPACING", "SWING", "SLIDE", "KEY", "DEGREE", "SYNC", "MAKE",
       "LOCAL", "LOCALMAKE", "RERANDOM", "REPEAT", "REPCOUNT", "IF",
       "IFELSE", "WHILE", "UNTIL", "FOREVER", "OUTPUT", "OP", "STOP",
       "PI", "TRUE", "FALSE", "RANDOM", "THING", "SUM", "DIFFERENCE",
@@ -392,7 +394,8 @@ int builtin_arity(const std::string& name) {
       name == "FIRST" || name == "LAST" || name == "COUNT" ||
       name == "EMPTY?" || name == "BUTFIRST" || name == "BUTLAST" ||
       name == "PICK" || name == "REVERSE" || name == "WORD?" ||
-      name == "LIST?" || name == "NUMBER?" || name == "BOOLEAN?") return 1;
+      name == "LIST?" || name == "NUMBER?" || name == "BOOLEAN?" ||
+      name == "DEGREE") return 1;
   if (name == "SUM" || name == "DIFFERENCE" || name == "PRODUCT" ||
       name == "QUOTIENT" || name == "REMAINDER" || name == "MODULO" ||
       name == "POWER" || name == "MIN" || name == "MAX" || name == "AND" ||
@@ -733,6 +736,69 @@ class MusicLogoInterpreter {
     return parse_unary(tokens, position, depth + 1);
   }
 
+  int parse_key_root(const Token& token, std::size_t line) const {
+    if (token.newline || token.text.empty()) {
+      fail(line, "KEY expects a note name such as C, F#4, or Bb.");
+    }
+    const auto name = uppercase(token.text);
+    int pitch_class = 0;
+    switch (name.front()) {
+      case 'C': pitch_class = 0; break;
+      case 'D': pitch_class = 2; break;
+      case 'E': pitch_class = 4; break;
+      case 'F': pitch_class = 5; break;
+      case 'G': pitch_class = 7; break;
+      case 'A': pitch_class = 9; break;
+      case 'B': pitch_class = 11; break;
+      default:
+        fail(line, "KEY note must start with a letter from A through G.");
+    }
+
+    std::size_t position = 1;
+    if (position < name.size() &&
+        (name[position] == '#' || name[position] == 'B')) {
+      pitch_class += name[position] == '#' ? 1 : -1;
+      ++position;
+    }
+
+    int octave = 4;
+    if (position < name.size()) {
+      char* end = nullptr;
+      const char* octave_text = name.c_str() + position;
+      const long parsed_octave = std::strtol(octave_text, &end, 10);
+      if (end == octave_text || *end != '\0' || parsed_octave < 0 ||
+          parsed_octave > 9) {
+        fail(line, "KEY octave must be a number from 0 through 9.");
+      }
+      octave = static_cast<int>(parsed_octave);
+    }
+
+    const int midi_pitch = (octave + 1) * 12 + pitch_class;
+    if (midi_pitch < 0 || midi_pitch > 127) {
+      fail(line, "KEY tonic must map to a MIDI pitch from 0 through 127.");
+    }
+    return midi_pitch;
+  }
+
+  int scale_degree_to_pitch(double value, std::size_t line) const {
+    const auto degree = checked_integer(value, line, "DEGREE");
+    const long long zero_based = static_cast<long long>(degree) - 1;
+    const long long octave =
+        zero_based >= 0 ? zero_based / 7 : -((-zero_based + 6) / 7);
+    const auto scale_index =
+        static_cast<std::size_t>(zero_based - octave * 7);
+    static constexpr int major_steps[] = {0, 2, 4, 5, 7, 9, 11};
+    static constexpr int minor_steps[] = {0, 2, 3, 5, 7, 8, 10};
+    const int step = key_is_minor_ ? minor_steps[scale_index]
+                                   : major_steps[scale_index];
+    const long long pitch =
+        static_cast<long long>(key_root_midi_) + octave * 12 + step;
+    if (pitch < 0 || pitch > 127) {
+      fail(line, "DEGREE maps outside the MIDI pitch range 0 through 127.");
+    }
+    return static_cast<int>(pitch);
+  }
+
   Value evaluate_builtin(const std::string& name, int arity,
                          const std::vector<Token>& tokens,
                          std::size_t& position, std::size_t depth,
@@ -748,6 +814,10 @@ class MusicLogoInterpreter {
 
     Value first_value = parse_arg(tokens, position, depth, line);
     if (arity == 1) {
+      if (name == "DEGREE") {
+        return Value(static_cast<double>(scale_degree_to_pitch(
+            as_number(first_value, line, "DEGREE"), line)));
+      }
       if (name == "RANDOM") return Value(random_below(
           as_number(first_value, line, "RANDOM"), line));
       if (name == "FIRST" || name == "LAST" || name == "BUTFIRST" ||
@@ -1215,6 +1285,24 @@ class MusicLogoInterpreter {
         }
         continue;
       }
+      if (command == "KEY") {
+        const int tonic = parse_key_root(peek(tokens, position), line);
+        if (peek(tokens, position).newline) {
+          fail(line, "KEY expects a mode: MAJOR or MINOR.");
+        }
+        ++position;
+        if (peek(tokens, position).newline) {
+          fail(line, "KEY expects a mode: MAJOR or MINOR.");
+        }
+        const auto mode = uppercase(peek(tokens, position).text);
+        if (mode != "MAJOR" && mode != "MINOR") {
+          fail(line, "KEY mode must be MAJOR or MINOR.");
+        }
+        ++position;
+        key_root_midi_ = tonic;
+        key_is_minor_ = mode == "MINOR";
+        continue;
+      }
       if (command == "OUTPUT" || command == "OP") {
         if (frames_.empty()) fail(line, "OUTPUT can only be used inside a procedure.");
         throw OutputSignal{parse_expression(tokens, position)};
@@ -1226,7 +1314,10 @@ class MusicLogoInterpreter {
       if (command == "TEMPO" || command == "WAIT" ||
           command == "VELOCITY" || command == "CHANNEL" ||
           command == "GATE" || command == "REST" || command == "PROGRAM" ||
-          command == "STEAL" || command == "ANTICIPATE") {
+          command == "STEAL" || command == "EXTEND" ||
+          command == "ANTICIPATE" ||
+          command == "RATCHET" || command == "RATCHETSPACING" ||
+          command == "SWING" || command == "PITCHBEND") {
         const auto value = parse_expression(tokens, position);
         const auto number = as_number(value, line, command);
         if (command == "TEMPO") engine_.set_tempo(number);
@@ -1236,14 +1327,55 @@ class MusicLogoInterpreter {
         else if (command == "GATE") engine_.set_gate(number);
         else if (command == "REST") engine_.rest(number);
         else if (command == "PROGRAM") engine_.program_change(checked_integer(number, line, command));
+        else if (command == "PITCHBEND") {
+          try {
+            engine_.pitch_bend(checked_integer(number, line, command));
+          } catch (const std::invalid_argument& error) {
+            fail(line, error.what());
+          }
+        }
         else if (command == "STEAL") engine_.steal(number);
-        else engine_.anticipate(number);
+        else if (command == "EXTEND") engine_.extend(number);
+        else if (command == "ANTICIPATE") engine_.anticipate(number);
+        else if (command == "SWING") {
+          try {
+            engine_.set_swing(number);
+          } catch (const std::invalid_argument& error) {
+            fail(line, error.what());
+          }
+        }
+        else {
+          try {
+            engine_.set_ratchet(
+                number, command == "RATCHET"
+                            ? RatchetMode::kAddFractionalHit
+                            : RatchetMode::kSpacingOnly);
+          } catch (const std::invalid_argument& error) {
+            fail(line, error.what());
+          }
+        }
         continue;
       }
       if (command == "NOTE") {
         const auto pitch = as_number(parse_expression(tokens, position), line, "NOTE pitch");
         const auto duration = as_number(parse_expression(tokens, position), line, "NOTE duration");
         engine_.note(checked_integer(pitch, line, "NOTE pitch"), duration);
+        continue;
+      }
+      if (command == "SLIDE") {
+        const auto start_pitch =
+            as_number(parse_expression(tokens, position), line, "SLIDE start pitch");
+        const auto end_pitch =
+            as_number(parse_expression(tokens, position), line, "SLIDE end pitch");
+        const auto duration =
+            as_number(parse_expression(tokens, position), line, "SLIDE duration");
+        try {
+          engine_.slide(checked_integer(start_pitch, line, "SLIDE start pitch"),
+                        checked_integer(end_pitch, line, "SLIDE end pitch"),
+                        duration);
+        } catch (const std::invalid_argument& error) {
+          fail(line, error.what());
+        }
         continue;
       }
       if (command == "CHORD") {
@@ -1296,6 +1428,8 @@ class MusicLogoInterpreter {
   Environment frames_;
   std::vector<double> repeat_counts_;
   std::size_t executed_commands_ = 0;
+  int key_root_midi_ = 60;
+  bool key_is_minor_ = false;
 };
 
 }  // namespace

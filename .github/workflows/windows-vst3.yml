@@ -20,6 +20,29 @@ jobs:
       - name: Check out project
         uses: actions/checkout@v4
 
+      - name: Set up Python for PikaPython binding generation
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Get pinned PikaPython v2 source
+        shell: pwsh
+        run: |
+          git clone --filter=blob:none --no-checkout `
+            https://github.com/pikasTech/PikaPython.git `
+            "$env:RUNNER_TEMP\PikaPython"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C "$env:RUNNER_TEMP\PikaPython" fetch --depth 1 origin `
+            6adf365da5e806e95cfb90461050099542b97e1a
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C "$env:RUNNER_TEMP\PikaPython" checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m pip install PyYAML
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python native\pika-midi-vst3\prepare_pikapython.py `
+            --cli "$env:RUNNER_TEMP\PikaPython\skills\pikapython-cli\scripts\pikapython-cli.py"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Get Steinberg VST3 SDK
         shell: pwsh
         run: |
@@ -36,6 +59,7 @@ jobs:
             -G "Visual Studio 17 2022" -A x64 `
             -DLOGO_MIDI_BUILD_TESTS=ON `
             -DLOGO_MIDI_BUILD_VST3=ON `
+            -DLOGO_MIDI_BUILD_PIKA_VST3=ON `
             "-DVST3_SDK_ROOT=$env:RUNNER_TEMP\vst3sdk" `
             -DSMTG_RUN_VST_VALIDATOR=ON `
             -DSMTG_CREATE_PLUGIN_LINK=OFF
@@ -63,6 +87,11 @@ jobs:
           if (-not (Test-Path -LiteralPath $bundle -PathType Container)) {
             throw "The Windows VST3 bundle was not created at $bundle"
           }
+          $pikaBundle = Join-Path $env:RUNNER_TEMP `
+            "logo-vst3-build\VST3\Release\pylogo-groove-vst3.vst3"
+          if (-not (Test-Path -LiteralPath $pikaBundle -PathType Container)) {
+            throw "The PyLogo Groove VST3 bundle was not created at $pikaBundle"
+          }
 
           $moduleInfo = Join-Path $bundle "Contents\Resources\moduleinfo.json"
           if (-not (Test-Path -LiteralPath $moduleInfo -PathType Leaf)) {
@@ -72,10 +101,20 @@ jobs:
           if ($metadata -notmatch '"Vendor"\s*:\s*"Dexter U\.S\."') {
             throw "The VST3 bundle does not identify Dexter U.S. as vendor"
           }
+          $pikaModuleInfo = Join-Path $pikaBundle `
+            "Contents\Resources\moduleinfo.json"
+          if (-not (Test-Path -LiteralPath $pikaModuleInfo -PathType Leaf)) {
+            throw "The PyLogo Groove VST3 bundle is missing moduleinfo.json"
+          }
+          $pikaMetadata = Get-Content -LiteralPath $pikaModuleInfo -Raw
+          if ($pikaMetadata -notmatch '"Vendor"\s*:\s*"Dexter U\.S\."') {
+            throw "The PyLogo Groove VST3 bundle does not identify Dexter U.S. as vendor"
+          }
 
           $stage = Join-Path $env:RUNNER_TEMP "logo-midi-package"
           New-Item -ItemType Directory -Path $stage -Force | Out-Null
           Copy-Item -LiteralPath $bundle -Destination $stage -Recurse
+          Copy-Item -LiteralPath $pikaBundle -Destination $stage -Recurse
           $cli = Join-Path $env:RUNNER_TEMP `
             "logo-vst3-build\Release\logo-midi.exe"
           if (-not (Test-Path -LiteralPath $cli -PathType Leaf)) {
@@ -85,15 +124,38 @@ jobs:
           $examples = Join-Path $stage "examples"
           New-Item -ItemType Directory -Path $examples -Force | Out-Null
           Copy-Item -Path "native\examples\*" -Destination $examples -Recurse
+          $scripts = Join-Path $stage "Scripts"
+          New-Item -ItemType Directory -Path $scripts -Force | Out-Null
+          Copy-Item -Path "native\Scripts\*" -Destination $scripts -Recurse
+          Copy-Item -Path "native\examples\*.lgo" -Destination $scripts -Force
+          $pikaExamples = Join-Path $stage "examples\pika"
+          New-Item -ItemType Directory -Path $pikaExamples -Force | Out-Null
+          Copy-Item -Path "native\pika-midi-vst3\examples\*.py" `
+            -Destination $pikaExamples -Force
+          Copy-Item -Path "native\pika-midi-vst3\examples\*.py" `
+            -Destination $scripts -Force
+          Copy-Item -LiteralPath "native\help.html" `
+            -Destination (Join-Path $stage "help.html")
+          $pikaHelpDirectory = Join-Path $stage "pika-midi-vst3"
+          New-Item -ItemType Directory -Path $pikaHelpDirectory -Force | Out-Null
+          Copy-Item -LiteralPath "native\pika-midi-vst3\help.html" `
+            -Destination (Join-Path $pikaHelpDirectory "help.html")
           Copy-Item -LiteralPath "vendor\fmslogo-upstream\LICENSE.TXT" `
             -Destination (Join-Path $stage "LICENSE-FMSLOGO.TXT")
+          Copy-Item -LiteralPath "native\pika-midi-vst3\LICENSE-PikaPython.txt" `
+            -Destination (Join-Path $stage "LICENSE-PIKAPYTHON.TXT")
           @'
           Logo MIDI Windows x64 package
 
           Contents:
             logo-midi.exe             Command-line app
             logo-midi-vst3.vst3       VST3 plugin bundle
+            pylogo-groove-vst3.vst3  PyLogo Groove Python MIDI instrument
+            help.html                 Command and example guide
+            pika-midi-vst3\help.html  PyLogo Groove Python and math guide
             examples\                 Portable Logo scripts
+            examples\pika\            PikaPython MIDI examples
+            Scripts\                  Load/Save folder with bundled examples
 
           Render a drawing:
             logo-midi.exe --graphics examples\turtle-square.lgo --output square.svg
@@ -101,8 +163,12 @@ jobs:
           Render MIDI:
             logo-midi.exe examples\scale.lgo --output scale.mid
 
-          Copy logo-midi-vst3.vst3 to your VST3 plug-in folder to use it in a DAW.
-          Keep examples\ beside the extracted files for convenient script access.
+          Copy logo-midi-vst3.vst3 to a VST3 plug-in folder to use it in a DAW.
+          PyLogo Groove is a separate instrument that accepts Python music scripts.
+          Keep Scripts\ beside examples\ for portable Load and Save defaults.
+          When installed by itself, PyLogo Groove uses
+          %LOCALAPPDATA%\Dexter U.S.\PyLogo Groove\Scripts. The selected folder
+          is remembered across editor sessions.
           Source and license: https://github.com/Dexter-us/logovst
           '@ | Set-Content -LiteralPath (Join-Path $stage "README.txt")
 

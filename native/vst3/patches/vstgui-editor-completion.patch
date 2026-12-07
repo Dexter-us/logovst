@@ -1,0 +1,56 @@
+--- a/vstgui/lib/ctexteditor.h
++++ b/vstgui/lib/ctexteditor.h
+@@ -194,0 +195,10 @@
++struct SelectionRange
++{
++size_t start;
++size_t end;
++};
++/** Get the current caret/selection range in UTF-32 character offsets. */
++virtual SelectionRange getSelectionRange () const = 0;
++/** Replace a range and preserve the editor's native undo/redo behavior. */
++virtual bool replaceRange (size_t start, size_t length,
++   std::string_view utf8Text) const = 0;
+--- a/vstgui/lib/ctexteditor.cpp
++++ b/vstgui/lib/ctexteditor.cpp
+@@ -200,0 +201,3 @@
++TextEditorColorization::IEditorExt::SelectionRange getSelectionRange () const override;
++bool replaceRange (size_t start, size_t length,
++   std::string_view utf8Text) const override;
+@@ -1065,0 +1069,36 @@
++TextEditorColorization::IEditorExt::SelectionRange
++TextEditorView::getSelectionRange () const
++{
++auto start = static_cast<size_t> (std::max (0, md.editState.select_start));
++auto end = static_cast<size_t> (std::max (0, md.editState.select_end));
++if (start > end)
++std::swap (start, end);
++return {start, end};
++}
++
++//------------------------------------------------------------------------
++bool TextEditorView::replaceRange (size_t start, size_t length,
++   std::string_view utf8Text) const
++{
++if (isReadOnlyMode () || start > md.model.text.size ())
++return false;
++try
++{
++auto text = convert (utf8Text.data (), utf8Text.size ());
++auto end = start + std::min (length, md.model.text.size () - start);
++md.editState.cursor = static_cast<int> (end);
++md.editState.select_start = static_cast<int> (start);
++md.editState.select_end = static_cast<int> (end);
++onSelectionChanged (makeRange (md.editState), true);
++return callSTB ([&] () {
++stb_textedit_paste (this, &md.editState, text.data (),
++   static_cast<int32_t> (text.size ()));
++});
++}
++catch (...)
++{
++return false;
++}
++}
++
++//------------------------------------------------------------------------

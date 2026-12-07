@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>PyLogo Groove Help</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #182533;
+      --muted: #5a6b7e;
+      --paper: #f2f5f8;
+      --surface: #fff;
+      --line: #d8e1eb;
+      --blue: #1769aa;
+      --blue-dark: #104b7b;
+      --blue-pale: #e8f2fb;
+      --gold: #b77916;
+      --code: #101b2b;
+      --shadow: 0 12px 36px rgb(24 37 51 / 8%);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font: 16px/1.65 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    a { color: var(--blue-dark); }
+    a:hover { color: var(--gold); }
+    a:focus-visible {
+      outline: 3px solid #e4ad4e;
+      outline-offset: 3px;
+      border-radius: 3px;
+    }
+    .hero {
+      background:
+        radial-gradient(ellipse at 85% 0%, rgb(83 165 220 / 24%), transparent 36rem),
+        linear-gradient(130deg, #10243a, #164b6b 72%, #1769aa);
+      color: #f5faff;
+      padding: 54px 24px 48px;
+    }
+    .hero-inner, .layout { width: min(1160px, 100%); margin-inline: auto; }
+    .eyebrow {
+      margin: 0 0 12px;
+      color: #b9dcf5;
+      font-size: .78rem;
+      font-weight: 750;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+    h1 {
+      max-width: 760px;
+      margin: 0;
+      font-size: clamp(2.4rem, 6vw, 4.4rem);
+      letter-spacing: -.055em;
+      line-height: 1.02;
+    }
+    .hero p:last-child {
+      max-width: 720px;
+      margin: 20px 0 0;
+      color: #d9eaf7;
+      font-size: 1.08rem;
+    }
+    .manufacturer {
+      display: inline-flex;
+      margin-top: 25px;
+      padding: 7px 12px;
+      border: 1px solid rgb(218 240 255 / 30%);
+      border-radius: 999px;
+      color: #eff8ff;
+      font-size: .85rem;
+      font-weight: 650;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 220px minmax(0, 1fr);
+      gap: 32px;
+      padding: 32px 24px 64px;
+      align-items: start;
+    }
+    .toc {
+      position: sticky;
+      top: 20px;
+      padding: 18px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      box-shadow: var(--shadow);
+    }
+    .toc strong { display: block; margin-bottom: 8px; }
+    .toc nav { display: grid; gap: 4px; }
+    .toc a {
+      padding: 5px 7px;
+      border-radius: 6px;
+      text-decoration: none;
+      font-size: .92rem;
+    }
+    .toc a:hover { background: var(--blue-pale); }
+    main { min-width: 0; }
+    section {
+      margin-bottom: 22px;
+      padding: 28px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+      scroll-margin-top: 20px;
+    }
+    h2 { margin: 0 0 14px; font-size: 1.55rem; line-height: 1.25; }
+    h3 { margin: 25px 0 8px; font-size: 1.14rem; }
+    p { margin: 10px 0; }
+    .lead { color: var(--muted); font-size: 1.08rem; }
+    .callout {
+      margin: 18px 0;
+      padding: 14px 16px;
+      background: var(--blue-pale);
+      border-left: 4px solid var(--blue);
+      border-radius: 8px;
+    }
+    code {
+      padding: .12em .32em;
+      background: #edf2f7;
+      border-radius: 4px;
+      font: .92em ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+    pre {
+      overflow-x: auto;
+      margin: 16px 0;
+      padding: 18px;
+      background: var(--code);
+      color: #eaf2fd;
+      border-radius: 10px;
+      font: .9rem/1.55 ui-monospace, SFMono-Regular, Consolas, monospace;
+      tab-size: 4;
+    }
+    pre code { padding: 0; background: none; color: inherit; }
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 14px 0;
+      font-size: .94rem;
+    }
+    th, td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: #f3f7fa; font-weight: 700; }
+    td:first-child { white-space: nowrap; }
+    .muted { color: var(--muted); }
+    footer {
+      padding: 24px;
+      color: var(--muted);
+      text-align: center;
+      font-size: .9rem;
+    }
+    @media (max-width: 760px) {
+      .layout { grid-template-columns: 1fr; gap: 18px; padding: 18px 14px 40px; }
+      .toc { position: static; }
+      .toc nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      section { padding: 21px 17px; }
+      th, td { padding: 9px 10px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-inner">
+      <p class="eyebrow">Python music scripting · 64-bit MIDI VST3 instrument</p>
+      <h1>PyLogo Groove Help</h1>
+      <p>Write short Python music scripts that calculate pitches, shape timing, and send MIDI to your DAW. This guide covers the music commands, Python math, examples, and file locations.</p>
+      <span class="manufacturer">Manufacturer: Dexter U.S.</span>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="toc" aria-label="Help topics">
+      <strong>On this page</strong>
+      <nav>
+        <a href="#start">Quick start</a>
+        <a href="#commands">Music commands</a>
+        <a href="#math">Python math</a>
+        <a href="#examples">Examples</a>
+        <a href="#timing">Tempo and timing</a>
+        <a href="#files">Load and Save</a>
+        <a href="#limits">Limits and notes</a>
+      </nav>
+    </aside>
+
+    <main>
+      <section id="start">
+        <h2>Quick start</h2>
+        <p class="lead">PyLogo Groove is MIDI-only: it sends notes and MIDI control messages to the host. It does not make audio itself, so route it to a software instrument or another MIDI destination.</p>
+        <ol>
+          <li>Insert <strong>PyLogo Groove</strong> as an instrument in your DAW.</li>
+          <li>Open its editor, press <strong>Load</strong>, and choose an example from <code>Scripts</code>.</li>
+          <li>Press <strong>Run</strong> to compile the script, then start the DAW transport.</li>
+          <li>Route the plug-in’s MIDI output to the instrument you want to hear.</li>
+        </ol>
+        <div class="callout">
+          The script builds one MIDI pattern. The host repeats that pattern while transport plays; pressing Run does not start the DAW transport.
+        </div>
+      </section>
+
+      <section id="commands">
+        <h2>Music commands</h2>
+        <p>Write commands as <code>music.command(...)</code>. Note and rest lengths are quarter-note beats; a value of <code>0.5</code> is an eighth note at the current tempo.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Command</th><th>What it does and valid values</th></tr></thead>
+            <tbody>
+              <tr><td><code>tempo(bpm)</code></td><td>Set script tempo from 1 to 1000 BPM. The Tempo Source control decides whether the VST uses this tempo map or DAW tempo.</td></tr>
+              <tr><td><code>channel(number)</code></td><td>Select MIDI channel 1–16. The command uses the usual one-based channel number.</td></tr>
+              <tr><td><code>velocity(value)</code></td><td>Set note velocity from 1 to 127.</td></tr>
+              <tr><td><code>gate(proportion)</code></td><td>Set note length as a fraction of its beat duration: greater than 0 and at most 1. For example, <code>0.8</code> leaves a short gap before the next note.</td></tr>
+              <tr><td><code>note(pitch, beats=1)</code></td><td>Play a MIDI pitch 0–127 for the requested beats. MIDI note 60 is middle C in the common C4 convention.</td></tr>
+              <tr><td><code>chord(pitches, beats=1)</code></td><td>Play a list or tuple of 1–64 MIDI pitches at the same time.</td></tr>
+              <tr><td><code>rest(beats)</code></td><td>Advance the musical cursor without sending notes. The duration must be greater than zero.</td></tr>
+              <tr><td><code>wait(ticks)</code></td><td>Use Logo WAIT ticks; 60 ticks equal one second. The WAIT Timing control determines how the wait behaves with DAW sync.</td></tr>
+              <tr><td><code>steal(beats)</code></td><td>Lengthen the release of the previous NOTE or CHORD without moving the cursor. It must immediately follow a note or chord.</td></tr>
+              <tr><td><code>extend(beats)</code></td><td>Lengthen the previous NOTE or CHORD and also move the cursor by that amount.</td></tr>
+              <tr><td><code>anticipate(beats)</code></td><td>Move the next NOTE, CHORD, or SLIDE earlier by this many beats. It cannot move before the start of the loop.</td></tr>
+              <tr><td><code>control_change(controller, value)</code></td><td>Send a MIDI Control Change. Both controller number and value are 0–127.</td></tr>
+              <tr><td><code>program_change(program)</code></td><td>Send a General MIDI program number, 0–127. Some DAWs display programs as 1–128 instead.</td></tr>
+              <tr><td><code>pitch_bend(value)</code></td><td>Send a pitch-wheel value from 0 to 16383; 8192 is centered.</td></tr>
+              <tr><td><code>slide(start, end, beats)</code></td><td>Play one note and sweep pitch bend between two MIDI pitches. Configure the destination instrument’s pitch-bend range for the slide interval you want. SLIDE cannot be combined with RATCHET.</td></tr>
+              <tr><td><code>ratchet(density)</code></td><td>Apply to the next NOTE or CHORD. Density is 1–64. A value such as 4.1 creates five hits with spacing based on 4.1 subdivisions.</td></tr>
+              <tr><td><code>ratchet_spacing(density)</code></td><td>Apply to the next NOTE or CHORD. Keeps the whole-number hit count; <code>4.1</code> creates four hits with 4.1-based spacing and a small silent tail.</td></tr>
+              <tr><td><code>swing(percent)</code></td><td>Set first-eighth swing from 50 to 75 percent. 50 is straight; 58 makes the first eighth 58% and the second 42% of the beat.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="math">
+        <h2>Python math</h2>
+        <p>Scripts can use variables, lists, <code>for</code> loops, <code>if</code> blocks, and numeric expressions. The embedded <code>math</code> module provides constants such as <code>math.pi</code> and <code>math.e</code>, plus functions including <code>sqrt</code>, <code>sin</code>, <code>cos</code>, <code>floor</code>, <code>ceil</code>, <code>log</code>, and <code>radians</code>.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Python expression</th><th>Example</th><th>Result</th></tr></thead>
+            <tbody>
+              <tr><td>Add and subtract</td><td><code>60 + 7 - 2</code></td><td>65</td></tr>
+              <tr><td>Multiply and divide</td><td><code>1 / 2</code></td><td>0.5 beats</td></tr>
+              <tr><td>Power</td><td><code>12 ** 2</code></td><td>144</td></tr>
+              <tr><td>Integer conversion</td><td><code>int(math.sqrt(144))</code></td><td>12</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <pre><code>import math
+import music
+
+root = 48
+octave = int(math.sqrt(12 ** 2))
+pitch = root + octave
+music.note(pitch, 0.5)</code></pre>
+        <p class="muted">PyLogo Groove embeds PikaPython, not desktop CPython. Only the included modules and supported Python features are available; this is not a general-purpose Python installation.</p>
+      </section>
+
+      <section id="examples">
+        <h2>Examples included with the package</h2>
+        <p>Load these scripts from the editor’s <code>Scripts</code> folder. The package also places them under <code>examples/pika</code>.</p>
+        <p>
+          <a href="../examples/pika/music_commands_tour.py">Download the command tour</a>
+          · <a href="../examples/pika/python_math_scale.py">Download the Python math scale</a>
+          · <a href="../examples/pika/four_bar_loop.py">Download the bass loop</a>
+        </p>
+        <h3>Python math: build a major scale</h3>
+        <pre><code>import math
+import music
+
+music.tempo(108)
+music.channel(1)
+music.velocity(88)
+music.gate(0.9)
+
+root = 48
+half_beat = 1 / 2
+octave = int(math.sqrt(12 ** 2))
+scale = [0, 2, 4, 5, 7, 9, 11, 12]
+
+for step in scale:
+    pitch = root + step
+    if step == 12:
+        pitch = root + octave
+    velocity = 84 + int(12 * math.sin(pitch * math.pi / 24))
+    music.velocity(velocity)
+    music.note(pitch, half_beat)
+    music.rest(half_beat / 2)
+
+music.chord([root, root + 4, root + 7], 1.0)</code></pre>
+        <h3>Music-command tour</h3>
+        <pre><code>import music
+
+music.tempo(108)
+music.channel(1)
+music.program_change(38)
+music.control_change(1, 64)
+music.velocity(96)
+music.gate(0.8)
+music.swing(58)
+music.pitch_bend(8192)
+
+music.note(36, 1.0)
+music.steal(0.1)
+music.note(43, 0.75)
+music.extend(0.25)
+
+music.anticipate(0.125)
+music.chord([48, 55, 60], 1.0)
+music.rest(0.5)
+
+music.ratchet(4.1)
+music.note(36, 1.0)
+music.ratchet_spacing(4.1)
+music.note(43, 1.0)
+music.slide(48, 60, 1.0)
+music.wait(15)</code></pre>
+      </section>
+
+      <section id="timing">
+        <h2>Tempo and timing</h2>
+        <ul>
+          <li><strong>Tempo Source: Internal</strong> uses the script’s tempo commands. This is the default.</li>
+          <li><strong>Tempo Source: DAW</strong> follows the host transport tempo.</li>
+          <li><strong>WAIT Timing: Beat-following</strong> converts WAIT ticks to beats using the active tempo. In DAW mode, those beats follow the host tempo.</li>
+          <li><strong>WAIT Timing: Clock-time</strong> keeps each WAIT at its Logo clock duration when DAW sync is selected. Notes and rests still follow DAW beats.</li>
+          <li>With Internal tempo selected, WAIT already preserves its converted clock duration.</li>
+        </ul>
+        <p>For example, <code>music.wait(30)</code> represents half a second because Logo WAIT uses 60 ticks per second.</p>
+      </section>
+
+      <section id="files">
+        <h2>Load and Save folders</h2>
+        <p>Load and Save use the same starting folder. In the portable Windows package, PyLogo Groove first looks for <code>Scripts</code> beside the bundled <code>examples</code> directory.</p>
+        <p>If the VST is installed by itself in a DAW’s plug-in folder, the default is <code>%LOCALAPPDATA%\Dexter U.S.\PyLogo Groove\Scripts</code>. When you choose a different folder, PyLogo Groove remembers that folder across editor sessions.</p>
+        <div class="callout">
+          Keep the package’s <code>Scripts</code> folder beside the <code>examples</code> folder for a portable setup. The plug-in stores the remembered folder path in your Windows user settings, not inside the DAW project.
+        </div>
+      </section>
+
+      <section id="limits">
+        <h2>Limits and notes</h2>
+        <ul>
+          <li>Scripts are limited to 64 KiB, 1,000,000 runtime instructions, and 8,192 generated MIDI events.</li>
+          <li>A note-producing loop must be at least 1/64 beat and cannot exceed 100,000 beats.</li>
+          <li>Run compiles the script before playback. Start the host transport to hear the repeated pattern.</li>
+          <li>PyLogo Groove sends MIDI only. The DAW patch must route its output to an instrument and the channel must match.</li>
+        </ul>
+      </section>
+    </main>
+  </div>
+  <footer>PyLogo Groove · Dexter U.S.</footer>
+</body>
+</html>
