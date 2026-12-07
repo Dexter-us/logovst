@@ -5,7 +5,9 @@
 #include "pika_binding.h"
 #include "pika_frontend.h"
 #include "pika_kernel.h"
+extern "C" {
 #include "pikapython_modules.h"
+}
 
 #include <algorithm>
 #include <cmath>
