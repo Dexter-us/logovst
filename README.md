@@ -3,6 +3,12 @@
 Windows x64 VST3 MIDI effect and Logo graphics editor. The plugin manufacturer
 is **Dexter U.S.**
 
+## Help manual
+
+Read the [online Logo MIDI manual](https://dexter-us.github.io/logovst/). The
+same HTML guide is included as `help.html` in the Windows package for offline
+use, with the example scripts alongside it.
+
 See [native/README.md](native/README.md) for the project details and build
 instructions. The preserved FMSLogo source and its original notices are in
 [`vendor/fmslogo-upstream`](vendor/fmslogo-upstream).
