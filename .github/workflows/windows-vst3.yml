@@ -136,6 +136,10 @@ jobs:
             -Destination $scripts -Force
           Copy-Item -LiteralPath "native\help.html" `
             -Destination (Join-Path $stage "help.html")
+          $pikaHelpDirectory = Join-Path $stage "pika-midi-vst3"
+          New-Item -ItemType Directory -Path $pikaHelpDirectory -Force | Out-Null
+          Copy-Item -LiteralPath "native\pika-midi-vst3\help.html" `
+            -Destination (Join-Path $pikaHelpDirectory "help.html")
           Copy-Item -LiteralPath "vendor\fmslogo-upstream\LICENSE.TXT" `
             -Destination (Join-Path $stage "LICENSE-FMSLOGO.TXT")
           Copy-Item -LiteralPath "native\pika-midi-vst3\LICENSE-PikaPython.txt" `
@@ -148,6 +152,7 @@ jobs:
             logo-midi-vst3.vst3       VST3 plugin bundle
             pylogo-groove-vst3.vst3  PyLogo Groove Python MIDI instrument
             help.html                 Command and example guide
+            pika-midi-vst3\help.html  PyLogo Groove Python and math guide
             examples\                 Portable Logo scripts
             examples\pika\            PikaPython MIDI examples
             Scripts\                  Load/Save folder with bundled examples
@@ -160,9 +165,10 @@ jobs:
 
           Copy logo-midi-vst3.vst3 to a VST3 plug-in folder to use it in a DAW.
           PyLogo Groove is a separate instrument that accepts Python music scripts.
-          Keep Scripts\ beside the extracted package. If the DAW scans the
-          package folder directly, Load and Save start in Scripts\. Otherwise,
-          navigate there once; the editor remembers that folder while open.
+          Keep Scripts\ beside examples\ for portable Load and Save defaults.
+          When installed by itself, PyLogo Groove uses
+          %LOCALAPPDATA%\Dexter U.S.\PyLogo Groove\Scripts. The selected folder
+          is remembered across editor sessions.
           Source and license: https://github.com/Dexter-us/logovst
           '@ | Set-Content -LiteralPath (Join-Path $stage "README.txt")
 

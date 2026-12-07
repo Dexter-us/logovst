@@ -90,6 +90,8 @@ if(LOGO_MIDI_BUILD_TESTS)
   target_compile_features(pika_midi_script_tests PRIVATE cxx_std_17)
   target_compile_definitions(pika_midi_script_tests PRIVATE
     PIKA_MIDI_EXAMPLE_PATH="${CMAKE_CURRENT_SOURCE_DIR}/examples/four_bar_loop.py"
+    PIKA_MIDI_MATH_EXAMPLE_PATH="${CMAKE_CURRENT_SOURCE_DIR}/examples/python_math_scale.py"
+    PIKA_MIDI_COMMANDS_EXAMPLE_PATH="${CMAKE_CURRENT_SOURCE_DIR}/examples/music_commands_tour.py"
   )
   add_test(NAME pika_midi_script_tests COMMAND pika_midi_script_tests)
 endif()

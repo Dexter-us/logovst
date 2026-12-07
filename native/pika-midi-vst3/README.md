@@ -1,9 +1,9 @@
 # PyLogo Groove MIDI VST3
 
 PyLogo Groove is a separate 64-bit VST3 instrument. It embeds the
-MIT-licensed PikaPython v2 interpreter and exposes only the `music` binding
-module, with Logo-inspired music commands. It does not include the FMSLogo
-interpreter or drawing/hardware commands.
+MIT-licensed PikaPython v2 interpreter and exposes the `music` binding and
+Python `math` modules. It does not include the FMSLogo interpreter or
+drawing/hardware commands.
 
 Before configuring the Windows VST3 build, install Python 3.10+ and PyYAML,
 then run the preparation script with the PikaPython v2 CLI:
@@ -31,8 +31,9 @@ PikaPython is distributed under the MIT license; see `LICENSE-PikaPython.txt`.
 The plugin provides `tempo`, `channel`, `velocity`, `gate`, `note`, `chord`,
 `rest`, `wait`, `steal`, `extend`, `anticipate`, `control_change`,
 `program_change`, `pitch_bend`, `slide`, `ratchet`, `ratchet_spacing`, and
-`swing`. DAW tempo sync is an optional VST parameter; internal tempo is the
-default.
+`swing`. Python supports basic numeric expressions, variables, lists, loops,
+conditionals, and `math` functions such as `sqrt`, `sin`, `cos`, `floor`, and
+`ceil`.
 
 The editor also has a `WAIT Timing` parameter. `Beat-following` is the default
 and makes WAIT durations follow the selected tempo. `Clock-time` preserves
@@ -40,5 +41,14 @@ the WAIT's Logo tick duration when DAW sync is enabled, while notes and rests
 continue to follow DAW beats. With internal tempo selected, WAIT already keeps
 its converted clock duration.
 
-Start with `examples/four_bar_loop.py`. The VST editor can also load and save
-Python scripts from a folder beside the Windows package.
+Open the PyLogo Groove help page in `pika-midi-vst3\help.html` in the Windows
+package (`help.html` beside this README in the source tree) for the command
+reference and Python math guide. The bundled examples are `four_bar_loop.py`,
+`python_math_scale.py`, and
+`music_commands_tour.py`; the Windows package copies them into `examples/pika`
+and `Scripts`.
+
+Load and Save share one directory. The portable package uses its `Scripts`
+folder beside `examples`. If the VST is installed by itself, scripts default to
+`%LOCALAPPDATA%\Dexter U.S.\PyLogo Groove\Scripts`. A folder selected in the
+file dialog is remembered across editor sessions.

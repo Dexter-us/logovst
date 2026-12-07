@@ -10,6 +10,7 @@
 #include "vstgui/lib/ctexteditor.h"
 #include "vstgui/lib/vstguibase.h"
 
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <optional>
@@ -70,7 +71,82 @@ std::optional<std::filesystem::path> plugin_module_path() {
 #endif
 }
 
+std::filesystem::path user_data_directory() {
+#if defined(_WIN32)
+  std::wstring buffer(32768, L'\0');
+  const auto length = GetEnvironmentVariableW(
+      L"LOCALAPPDATA", buffer.data(), static_cast<DWORD>(buffer.size()));
+  if (length == 0 || length >= buffer.size()) {
+    return {};
+  }
+  buffer.resize(length);
+  return std::filesystem::path(std::move(buffer));
+#else
+  if (const auto* config = std::getenv("XDG_CONFIG_HOME");
+      config != nullptr && config[0] != '\0') {
+    return std::filesystem::u8path(config);
+  }
+  if (const auto* home = std::getenv("HOME");
+      home != nullptr && home[0] != '\0') {
+    return std::filesystem::u8path(home) / ".config";
+  }
+  return {};
+#endif
+}
+
+std::filesystem::path script_directory_preference_file() {
+  const auto root = user_data_directory();
+  if (root.empty()) {
+    return {};
+  }
+  return root / "Dexter U.S." / "PyLogo Groove" / "script-directory.txt";
+}
+
+std::optional<std::filesystem::path> read_saved_script_directory() {
+  const auto preference_file = script_directory_preference_file();
+  if (preference_file.empty()) {
+    return std::nullopt;
+  }
+  std::ifstream input(preference_file, std::ios::binary);
+  std::string saved_path;
+  if (!input || !std::getline(input, saved_path) || saved_path.empty()) {
+    return std::nullopt;
+  }
+  const auto directory = std::filesystem::u8path(saved_path);
+  std::error_code error;
+  if (std::filesystem::is_directory(directory, error) && !error) {
+    return directory;
+  }
+  return std::nullopt;
+}
+
+bool remember_script_directory(const std::filesystem::path& directory) {
+  const auto preference_file = script_directory_preference_file();
+  if (preference_file.empty() || directory.empty()) {
+    return false;
+  }
+  std::error_code error;
+  std::filesystem::create_directories(preference_file.parent_path(), error);
+  if (error) {
+    return false;
+  }
+  std::ofstream output(preference_file, std::ios::binary | std::ios::trunc);
+  if (!output) {
+    return false;
+  }
+  const auto saved_path = directory.u8string();
+  output.write(saved_path.data(),
+               static_cast<std::streamsize>(saved_path.size()));
+  output.put('\n');
+  output.flush();
+  return static_cast<bool>(output);
+}
+
 std::filesystem::path initial_script_directory() {
+  if (const auto saved_directory = read_saved_script_directory()) {
+    return *saved_directory;
+  }
+
   if (const auto module_path = plugin_module_path()) {
     auto candidate = module_path->parent_path();
     for (int depth = 0; depth < 8 && !candidate.empty(); ++depth) {
@@ -78,16 +154,34 @@ std::filesystem::path initial_script_directory() {
       const bool has_examples =
           std::filesystem::is_directory(candidate / "examples", error);
       error.clear();
-      const bool has_scripts =
-          std::filesystem::is_directory(candidate / "Scripts", error);
-      if (has_examples && has_scripts) {
-        return candidate / "Scripts";
+      auto scripts = candidate / "Scripts";
+      if (has_examples) {
+        if (!std::filesystem::is_directory(scripts, error)) {
+          error.clear();
+          std::filesystem::create_directories(scripts, error);
+        }
+        error.clear();
+        if (std::filesystem::is_directory(scripts, error) && !error) {
+          return scripts;
+        }
       }
       const auto parent = candidate.parent_path();
       if (parent == candidate) {
         break;
       }
       candidate = parent;
+    }
+  }
+
+  const auto user_data = user_data_directory();
+  if (!user_data.empty()) {
+    const auto user_scripts =
+        user_data / "Dexter U.S." / "PyLogo Groove" / "Scripts";
+    std::error_code error;
+    std::filesystem::create_directories(user_scripts, error);
+    if (!error && std::filesystem::is_directory(user_scripts, error) &&
+        !error) {
+      return user_scripts;
     }
   }
 
@@ -231,6 +325,9 @@ void PikaWorkspaceView::select_script_file(bool saving) {
   }
   if (script_directory_.empty()) {
     script_directory_ = initial_script_directory();
+    if (!script_directory_.empty()) {
+      remember_script_directory(script_directory_);
+    }
   }
   if (!script_directory_.empty()) {
     selector->setInitialDirectory(
@@ -249,6 +346,8 @@ void PikaWorkspaceView::select_script_file(bool saving) {
   try {
     const auto path = std::filesystem::u8path(selected_file);
     script_directory_ = path.parent_path();
+    const bool folder_remembered =
+        remember_script_directory(script_directory_);
     if (saving) {
       const auto script = text_editor_->getPlainText();
       if (script.size() > kMaximumScriptBytes) {
@@ -263,7 +362,9 @@ void PikaWorkspaceView::select_script_file(bool saving) {
       if (!output) {
         throw std::runtime_error("Failed while saving the script.");
       }
-      set_status("Script saved.");
+      set_status(folder_remembered ? "Script saved. Folder remembered."
+                                   : "Script saved, but the folder could not "
+                                     "be remembered.");
     } else {
       std::ifstream input(path, std::ios::binary);
       if (!input) {
@@ -282,7 +383,9 @@ void PikaWorkspaceView::select_script_file(bool saving) {
       if (!text_editor_->setPlainText(script, true)) {
         throw std::runtime_error("Could not display the selected script.");
       }
-      set_status("Script loaded.");
+      set_status(folder_remembered ? "Script loaded. Folder remembered."
+                                   : "Script loaded, but the folder could not "
+                                     "be remembered.");
     }
   } catch (const std::exception& error) {
     set_status(error.what());

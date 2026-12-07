@@ -2,6 +2,7 @@ version: 1
 
 dependencies:
   - pikapython-kernel==2.0.0
+  - pikapython-math==1.0.0
 
 packages:
   sourceUrl: https://github.com/pikasTech/PikaPython.git
@@ -10,6 +11,11 @@ packages:
 capability:
   configFile: .pikapython/source/config/pikapython-capabilities.yaml
   profile: runtime-full
+
+pythonModules:
+  format: source
+  include:
+    - math
 
 targets:
   runtime:

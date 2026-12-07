@@ -1,9 +1,11 @@
 #include "pika_music_runtime.hpp"
 
+#include "_math_binding.h"
 #include "music_binding.h"
 #include "pika_binding.h"
 #include "pika_frontend.h"
 #include "pika_kernel.h"
+#include "pikapython_modules.h"
 
 #include <algorithm>
 #include <cmath>
@@ -84,13 +86,26 @@ struct MusicContext {
 PikaStatus loadScript(void* opaque, const char* module_name,
                       const char** source, std::size_t* length) {
   if (opaque == nullptr || module_name == nullptr || source == nullptr ||
-      length == nullptr || std::string(module_name) != "__main__") {
+      length == nullptr) {
     return PIKA_STATUS_MODULE_NOT_FOUND;
   }
-  const auto* text = static_cast<const std::string_view*>(opaque);
-  *source = text->data();
-  *length = text->size();
-  return PIKA_STATUS_OK;
+  if (std::strcmp(module_name, "__main__") == 0) {
+    const auto* text = static_cast<const std::string_view*>(opaque);
+    *source = text->data();
+    *length = text->size();
+    return PIKA_STATUS_OK;
+  }
+  for (std::size_t index = 0; index < pika_python_frozen_module_count;
+       ++index) {
+    const auto& module = pika_python_frozen_modules[index];
+    if (module.name != nullptr && std::strcmp(module.name, module_name) == 0 &&
+        module.format == PIKA_FROZEN_MODULE_SOURCE) {
+      *source = reinterpret_cast<const char*>(module.data);
+      *length = module.size;
+      return PIKA_STATUS_OK;
+    }
+  }
+  return PIKA_STATUS_MODULE_NOT_FOUND;
 }
 
 void releaseScript(void*, const char*) {}
@@ -449,17 +464,23 @@ ScriptResult compileMusicScript(std::string_view source, double initial_tempo) {
     return output;
   }
 
+  PikaBindingModule math_module = *pika_binding_module__math();
   PikaBindingModule module = *pika_binding_module_music();
   module.context = &music_context;
-  const PikaBindingModule* modules[] = {&module};
+  const PikaBindingModule* modules[] = {&math_module, &module};
   PikaBindingRegistry registry{};
   PikaStatus status =
-      pika_binding_registry_initialize(&registry, modules, 1);
+      pika_binding_registry_initialize(&registry, modules, 2);
   if (status != PIKA_STATUS_OK) {
     output.error = pika_status_name(status);
     return output;
   }
   status = pika_binding_registry_register(&registry, &module);
+  if (status != PIKA_STATUS_OK) {
+    output.error = pika_status_name(status);
+    return output;
+  }
+  status = pika_binding_registry_register(&registry, &math_module);
   if (status != PIKA_STATUS_OK) {
     output.error = pika_status_name(status);
     return output;

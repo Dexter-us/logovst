@@ -18,21 +18,44 @@ void require(bool condition, const char* message) {
   }
 }
 
+void require_example(const char* path, const char* description) {
+  std::ifstream example_file(path, std::ios::binary);
+  require(static_cast<bool>(example_file), description);
+  const std::string example{
+      std::istreambuf_iterator<char>(example_file),
+      std::istreambuf_iterator<char>()};
+  const auto result = PikaMidi::compileMusicScript(example);
+  if (!result.succeeded) {
+    std::cerr << "FAIL: " << description << ": " << result.error << '\n';
+    std::exit(1);
+  }
+  require(!result.plan.events.empty(), description);
+}
+
 }  // namespace
 
 int main() {
 #if defined(PIKA_MIDI_EXAMPLE_PATH)
-  std::ifstream example_file(PIKA_MIDI_EXAMPLE_PATH, std::ios::binary);
-  require(static_cast<bool>(example_file),
-          "the bundled Python MIDI example should exist");
-  const std::string example{
-      std::istreambuf_iterator<char>(example_file),
-      std::istreambuf_iterator<char>()};
-  const auto loaded_example = PikaMidi::compileMusicScript(example);
-  require(loaded_example.succeeded, loaded_example.error.c_str());
-  require(!loaded_example.plan.events.empty(),
-          "the bundled example should generate MIDI notes");
+  require_example(PIKA_MIDI_EXAMPLE_PATH,
+                  "the bundled bass-loop example should compile");
 #endif
+#if defined(PIKA_MIDI_MATH_EXAMPLE_PATH)
+  require_example(PIKA_MIDI_MATH_EXAMPLE_PATH,
+                  "the Python math example should compile");
+#endif
+#if defined(PIKA_MIDI_COMMANDS_EXAMPLE_PATH)
+  require_example(PIKA_MIDI_COMMANDS_EXAMPLE_PATH,
+                  "the music-command example should compile");
+#endif
+
+  const auto python_math = PikaMidi::compileMusicScript(
+      "import math\n"
+      "import music\n"
+      "octave = int(math.sqrt(12 ** 2))\n"
+      "music.note(48 + octave, 0.5)\n");
+  require(python_math.succeeded, python_math.error.c_str());
+  require(python_math.plan.events.front().data1 == 60,
+          "math.sqrt should be available to scripts and return numeric values");
 
   const auto sequence = PikaMidi::compileMusicScript(
       "import music\n"

@@ -4,9 +4,12 @@ on:
   push:
     branches:
       - feature/scale-aware-ratchets
+      - feature/pylogo-groove-wait-timing
     paths:
       - "native/help.html"
       - "native/examples/**"
+      - "native/pika-midi-vst3/help.html"
+      - "native/pika-midi-vst3/examples/*.py"
       - ".github/workflows/help-pages.yml"
   workflow_dispatch:
 
@@ -26,9 +29,11 @@ jobs:
 
       - name: Prepare manual and linked examples
         run: |
-          mkdir -p _site/examples
+          mkdir -p _site/examples _site/examples/pika _site/pika-midi-vst3
           cp native/help.html _site/index.html
           cp native/examples/*.lgo _site/examples/
+          cp native/pika-midi-vst3/help.html _site/pika-midi-vst3/help.html
+          cp native/pika-midi-vst3/examples/*.py _site/examples/pika/
           touch _site/.nojekyll
 
       - name: Upload Pages artifact
