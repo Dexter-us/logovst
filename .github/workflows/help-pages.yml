@@ -3,7 +3,7 @@ name: Publish Logo MIDI help
 on:
   push:
     branches:
-      - main
+      - feature/scale-aware-ratchets
     paths:
       - "native/help.html"
       - "native/examples/**"
