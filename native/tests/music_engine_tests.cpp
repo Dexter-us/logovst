@@ -46,6 +46,60 @@ int main() {
   assert(engine.events()[8].status == 0xb1);
   assert(engine.events()[9].status == 0xc1);
 
+  logo_midi::MusicEngine pitch_bend_engine;
+  pitch_bend_engine.set_channel(3);
+  pitch_bend_engine.pitch_bend(8192);
+  pitch_bend_engine.pitch_bend(0);
+  pitch_bend_engine.pitch_bend(16383);
+  assert(pitch_bend_engine.events().size() == 3);
+  assert(pitch_bend_engine.events()[0].status == 0xe2);
+  assert(pitch_bend_engine.events()[0].data1 == 0);
+  assert(pitch_bend_engine.events()[0].data2 == 64);
+  assert(pitch_bend_engine.events()[1].data1 == 0);
+  assert(pitch_bend_engine.events()[1].data2 == 0);
+  assert(pitch_bend_engine.events()[2].data1 == 127);
+  assert(pitch_bend_engine.events()[2].data2 == 127);
+  bool rejected_pitch_bend = false;
+  try {
+    pitch_bend_engine.pitch_bend(16384);
+  } catch (const std::invalid_argument&) {
+    rejected_pitch_bend = true;
+  }
+  assert(rejected_pitch_bend);
+
+  logo_midi::MusicEngine slide_engine;
+  slide_engine.set_gate(1.0);
+  slide_engine.slide(60, 64, 1.0);
+  assert(slide_engine.beat_position() == 1.0);
+  assert(slide_engine.events().size() == 52);
+  assert(slide_engine.events()[0].status == 0xe0);
+  assert(slide_engine.events()[0].data1 == 0 &&
+         slide_engine.events()[0].data2 == 64);
+  assert(slide_engine.events()[1].status == 0x90 &&
+         slide_engine.events()[1].data1 == 60);
+  assert(slide_engine.events()[2].status == 0xe0);
+  assert(slide_engine.events()[slide_engine.events().size() - 3].data1 == 127 &&
+         slide_engine.events()[slide_engine.events().size() - 3].data2 == 127);
+  assert(slide_engine.events()[slide_engine.events().size() - 2].status == 0x80);
+  assert(slide_engine.events()[slide_engine.events().size() - 2].beat == 1.0);
+  assert(slide_engine.events().back().status == 0xe0);
+  assert(slide_engine.events().back().data1 == 0 &&
+         slide_engine.events().back().data2 == 64);
+  assert(slide_engine.events().back().beat == 1.0);
+
+  logo_midi::MusicEngine stolen_slide_engine;
+  stolen_slide_engine.set_gate(0.8);
+  stolen_slide_engine.slide(67, 60, 1.0);
+  stolen_slide_engine.steal(0.25);
+  assert(stolen_slide_engine.events()[
+             stolen_slide_engine.events().size() - 3].data1 == 0 &&
+         stolen_slide_engine.events()[
+             stolen_slide_engine.events().size() - 3].data2 == 0);
+  assert(std::abs(stolen_slide_engine.events()[
+                      stolen_slide_engine.events().size() - 2].beat -
+                  1.05) < 1e-9);
+  assert(std::abs(stolen_slide_engine.events().back().beat - 1.25) < 1e-9);
+
   logo_midi::MusicEngine timing_engine;
   timing_engine.set_gate(0.8);
   timing_engine.note(60, 1.0);
@@ -58,6 +112,16 @@ int main() {
   assert(std::abs(timing_engine.events()[1].beat - 0.9) < 1e-9);
   assert(std::abs(timing_engine.events()[2].beat - 1.05) < 1e-9);
   assert(std::abs(timing_engine.events()[3].beat - 1.7) < 1e-9);
+
+  logo_midi::MusicEngine extended_timing_engine;
+  extended_timing_engine.set_gate(1.0);
+  extended_timing_engine.note(60, 1.0);
+  extended_timing_engine.extend(0.25);
+  assert(extended_timing_engine.beat_position() == 1.25);
+  assert(std::abs(extended_timing_engine.events()[1].beat - 1.25) < 1e-9);
+  extended_timing_engine.note(64, 1.0);
+  assert(std::abs(extended_timing_engine.events()[2].beat - 1.25) < 1e-9);
+  assert(std::abs(extended_timing_engine.beat_position() - 2.25) < 1e-9);
 
   logo_midi::MusicEngine wait_engine;
   wait_engine.set_tempo(120);
@@ -107,6 +171,25 @@ int main() {
                      tempo_60.end()) != midi_bytes.end());
   wait_midi.close();
   std::filesystem::remove(wait_output);
+
+  logo_midi::MusicEngine swing_writer;
+  swing_writer.set_swing(58);
+  swing_writer.note(60, 0.5);
+  swing_writer.note(62, 0.5);
+  const auto swing_output =
+      std::filesystem::temp_directory_path() / "logo-midi-swing-write-test.mid";
+  swing_writer.write_midi_file(swing_output);
+  std::ifstream swing_midi(swing_output, std::ios::binary);
+  const std::vector<char> swing_bytes(
+      (std::istreambuf_iterator<char>(swing_midi)),
+      std::istreambuf_iterator<char>());
+  const std::vector<char> delayed_first_release{
+      char(0x81), char(0x5f), char(0x80), char(60), char(0)};
+  assert(std::search(swing_bytes.begin(), swing_bytes.end(),
+                     delayed_first_release.begin(),
+                     delayed_first_release.end()) != swing_bytes.end());
+  swing_midi.close();
+  std::filesystem::remove(swing_output);
 
   try {
     engine.set_channel(17);

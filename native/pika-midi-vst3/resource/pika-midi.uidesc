@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<vstgui-ui-description version="1">
+  <colors>
+    <color name="Panel" rgba="#101827ff"/>
+    <color name="Frame" rgba="#31445eff"/>
+    <color name="Text" rgba="#e6edf8ff"/>
+    <color name="Accent" rgba="#f6be52ff"/>
+  </colors>
+  <template class="CViewContainer" background-color="Panel"
+            minSize="880, 600" maxSize="880, 600"
+            name="PikaMidiEditor" origin="0, 0" size="880, 600"
+            transparent="false">
+    <view class="CTextLabel" back-color="Panel" font="~ NormalFontVeryBig"
+          font-color="Text" origin="24, 18" size="520, 34"
+          title="PYLOGO GROOVE  /  PYTHON MUSIC"/>
+    <view class="CTextLabel" back-color="Panel" font="~ NormalFontSmall"
+          font-color="Accent" frame-color="Frame" origin="24, 54"
+          size="420, 20"
+          title="DEXTER U.S.  •  PYLOGO GROOVE"/>
+    <view class="CTextLabel" back-color="Panel" font="~ NormalFontSmall"
+          font-color="Text" origin="700, 54" size="156, 20"
+          title="Version 0.1.0.1"/>
+    <view class="CViewContainer" custom-view-name="PikaMusicWorkspace"
+          background-color="Panel" origin="24, 88" size="832, 400"
+          transparent="false"/>
+    <view class="CTextLabel" back-color="Panel" font="~ NormalFontSmall"
+          font-color="Text" origin="24, 510" size="170, 20"
+          title="Tempo source"/>
+    <view class="COptionMenu" control-tag="Tempo Source"
+          font="~ NormalFontSmall" font-color="Text"
+          frame-color="Frame" origin="24, 532" size="170, 28"
+          menu-popup-style="true" menu-check-style="false"/>
+    <view class="CTextLabel" back-color="Panel" font="~ NormalFontSmall"
+          font-color="Text" origin="214, 510" size="170, 20"
+          title="WAIT timing"/>
+    <view class="COptionMenu" control-tag="WAIT Timing"
+          font="~ NormalFontSmall" font-color="Text"
+          frame-color="Frame" origin="214, 532" size="170, 28"
+          menu-popup-style="true" menu-check-style="false"/>
+    <view class="CTextLabel" back-color="Panel" font="~ NormalFontSmall"
+          font-color="Text" origin="404, 510" size="452, 50"
+          title="Beat-following: WAIT follows tempo. Clock-time: WAIT keeps Logo tick seconds."/>
+  </template>
+  <control-tags>
+    <control-tag name="Tempo Source" tag="200"/>
+    <control-tag name="WAIT Timing" tag="201"/>
+  </control-tags>
+</vstgui-ui-description>

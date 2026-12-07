@@ -1,4 +1,5 @@
-; STEAL extends the previous NOTE or CHORD by beats without moving the cursor.
+; STEAL extends the previous NOTE or CHORD release without moving the cursor.
+; EXTEND also moves the cursor, keeping the next event after the longer note.
 ; ANTICIPATE starts the next NOTE or CHORD early without changing the cursor.
 TEMPO 120
 GATE 0.8
@@ -6,7 +7,18 @@ GATE 0.8
 NOTE 60 1
 STEAL 0.25
 NOTE 64 1
+EXTEND 0.25
+NOTE 65 1
 ANTICIPATE 0.25
 NOTE 67 1
 CHORD [60 64 67] 1
 STEAL 0.25
+
+; EXTEND can grow or shrink on each iteration using normal Logo arithmetic.
+GATE 1
+MAKE "DURATION 0.5
+REPEAT 2 [
+  NOTE 60 :DURATION
+  EXTEND 0.25
+  MAKE "DURATION DIFFERENCE :DURATION 0.125
+]

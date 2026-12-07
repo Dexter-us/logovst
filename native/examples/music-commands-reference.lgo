@@ -8,6 +8,7 @@ VELOCITY 96
 GATE 0.8
 PROGRAM 0
 CC 1 32
+PITCHBEND 8192
 
 ; NOTE pitch duration
 NOTE 60 0.5
@@ -21,6 +22,21 @@ STEAL 0.15
 ANTICIPATE 0.1
 NOTE 65 1
 
+; SWING 58 makes each eighth-note pair 58/42; 50 is straight timing.
+SWING 58
+NOTE 67 0.5
+NOTE 69 0.5
+SWING 50
+
+; Pitch bend is a raw 14-bit MIDI value: 0 down, 8192 centered, 16383 up.
+; Reset to center when finished; the receiving instrument sets bend range.
+PITCHBEND 12288
+NOTE 69 0.5
+PITCHBEND 8192
+
+; SLIDE plays one held note. Set the synth bend range to the interval size.
+SLIDE 60 64 1
+
 ; CHORD [pitch pitch ...] duration
 CHORD [60 64 67] 1
 
@@ -31,3 +47,17 @@ WAIT 30
 ; TEMPO changes the internal playback tempo from this point onward.
 TEMPO 90
 NOTE 67 1
+
+; KEY selects a tonic and natural major/minor mode. Unnumbered keys use octave 4.
+KEY C MINOR
+NOTE DEGREE 1 0.5
+NOTE DEGREE 3 0.5
+CHORD [DEGREE 1 DEGREE 3 DEGREE 5] 1
+
+; RATCHET rounds fractional density up to the next whole hit count.
+RATCHET 4.1
+NOTE DEGREE 5 1
+
+; RATCHETSPACING keeps the lower whole hit count and leaves a silent tail.
+RATCHETSPACING 4.1
+NOTE DEGREE 5 1

@@ -1,0 +1,9 @@
+; Set the receiving instrument's pitch-bend range to seven semitones.
+; SLIDE holds the source note, ramps the pitch wheel, then resets to center.
+TEMPO 100
+CHANNEL 1
+VELOCITY 92
+GATE 1
+
+SLIDE 60 67 2
+SLIDE 67 60 2

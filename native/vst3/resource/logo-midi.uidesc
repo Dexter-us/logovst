@@ -20,7 +20,7 @@
           title="DEXTER U.S.  •  Logo graphics preview"/>
 
     <view class="CViewContainer" custom-view-name="LogoWorkspace"
-          background-color="Canvas Frame" origin="24, 88" size="832, 400"
+          background-color="Panel" origin="24, 88" size="832, 400"
           transparent="false"/>
 
     <view class="CTextLabel" back-color="Panel" font="~ NormalFontSmall"

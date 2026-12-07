@@ -1,0 +1,190 @@
+#include "pika_music_runtime.hpp"
+#include "pika_clock_scheduler.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <fstream>
+#include <iostream>
+#include <iterator>
+#include <string>
+
+namespace {
+
+void require(bool condition, const char* message) {
+  if (!condition) {
+    std::cerr << "FAIL: " << message << '\n';
+    std::exit(1);
+  }
+}
+
+}  // namespace
+
+int main() {
+#if defined(PIKA_MIDI_EXAMPLE_PATH)
+  std::ifstream example_file(PIKA_MIDI_EXAMPLE_PATH, std::ios::binary);
+  require(static_cast<bool>(example_file),
+          "the bundled Python MIDI example should exist");
+  const std::string example{
+      std::istreambuf_iterator<char>(example_file),
+      std::istreambuf_iterator<char>()};
+  const auto loaded_example = PikaMidi::compileMusicScript(example);
+  require(loaded_example.succeeded, loaded_example.error.c_str());
+  require(!loaded_example.plan.events.empty(),
+          "the bundled example should generate MIDI notes");
+#endif
+
+  const auto sequence = PikaMidi::compileMusicScript(
+      "import music\n"
+      "music.tempo(110)\n"
+      "music.channel(1)\n"
+      "music.velocity(96)\n"
+      "music.gate(0.8)\n"
+      "for pitch in [60, 64, 67]:\n"
+      "    music.note(pitch, 0.5)\n"
+      "    music.rest(0.25)\n");
+  require(sequence.succeeded, sequence.error.c_str());
+  require(sequence.plan.events.size() == 6,
+          "three notes should produce three note-on/off pairs");
+  require(sequence.plan.cycle_beats == 2.25,
+          "for-loop note and rest durations should advance the timeline");
+  require(sequence.plan.tempo_changes.front().beats_per_minute == 110.0,
+          "tempo command should update the embedded plan");
+
+  const auto chord = PikaMidi::compileMusicScript(
+      "import music\n"
+      "music.chord([60, 64, 67], 1.0)\n");
+  require(chord.succeeded, chord.error.c_str());
+  require(chord.plan.events.size() == 6,
+          "list-valued chord arguments should emit three note pairs");
+
+  const auto timed = PikaMidi::compileMusicScript(
+      "import music\n"
+      "music.tempo(120)\n"
+      "music.note(60, 1)\n"
+      "music.wait(60)\n"
+      "music.note(62, 1)\n");
+  require(timed.succeeded, timed.error.c_str());
+  require(timed.plan.clock_segments.size() == 2,
+          "WAIT should split the fixed-clock timeline into two beat segments");
+  require(std::abs(timed.plan.clock_segments[0].beat_length - 1.0) < 1e-9,
+          "the first segment should retain its musical beat duration");
+  require(std::abs(timed.plan.clock_segments[0].wait_seconds - 1.0) < 1e-9,
+          "Logo WAIT ticks should preserve their exact clock duration");
+  require(std::abs(timed.plan.clock_segments[1].beat_length - 1.0) < 1e-9,
+          "the second segment should retain its musical beat duration");
+
+  const auto bytes = PikaMidi::encodeMidiPlan(sequence.plan);
+  PikaMidi::MidiPlan decoded;
+  std::string error;
+  require(PikaMidi::decodeMidiPlan(bytes.data(), bytes.size(), decoded, error),
+          error.c_str());
+  require(decoded.events.size() == sequence.plan.events.size(),
+          "MIDI plan should survive message serialization");
+  require(decoded.cycle_beats == sequence.plan.cycle_beats,
+          "serialized plan should preserve its loop length");
+  const auto timed_bytes = PikaMidi::encodeMidiPlan(timed.plan);
+  PikaMidi::MidiPlan decoded_timed;
+  require(PikaMidi::decodeMidiPlan(timed_bytes.data(), timed_bytes.size(),
+                                   decoded_timed, error),
+          error.c_str());
+  require(decoded_timed.clock_segments.size() == 2 &&
+              std::abs(decoded_timed.clock_segments[0].wait_seconds - 1.0) <
+                  1e-9,
+          "MIDI messages should preserve clock-time WAIT segments");
+
+  PikaMidi::MidiPlan fixed_wait_plan;
+  fixed_wait_plan.clock_segments = {
+      {1.0,
+       1.0,
+       {{0.0, {0.0, 0x90, 60, 96}}, {0.5, {0.5, 0x80, 60, 0}}},
+       {}},
+      {1.0, 0.0, {{0.0, {0.0, 0x90, 62, 96}}}, {}}};
+  PikaMidi::ClockTimeScheduler scheduler;
+  std::vector<PikaMidi::ClockScheduledEvent> scheduled;
+  scheduled.reserve(32);
+  require(scheduler.schedule(fixed_wait_plan, 0.0, 60.0, 100.0, 300,
+                             scheduled),
+          "clock-time scheduler should accept a valid host block");
+  require(scheduled.size() == 3 && scheduled[0].sample_offset == 0 &&
+              scheduled[1].sample_offset == 50 &&
+              scheduled[2].sample_offset == 200,
+          "a one-second WAIT should remain one second at 60 DAW BPM");
+
+  scheduler.reset();
+  require(scheduler.schedule(fixed_wait_plan, 0.0, 120.0, 100.0, 200,
+                             scheduled),
+          "clock-time scheduler should accept a faster host tempo");
+  require(scheduled.size() == 3 && scheduled[1].sample_offset == 25 &&
+              scheduled[2].sample_offset == 150,
+          "a one-second WAIT should stay fixed when DAW tempo changes");
+
+  scheduler.reset();
+  require(scheduler.schedule(fixed_wait_plan, 0.0, 120.0, 100.0, 100,
+                             scheduled),
+          "clock-time scheduler should start a wait across blocks");
+  require(scheduler.schedule(fixed_wait_plan, 2.0, 60.0, 100.0, 100,
+                             scheduled),
+          "clock-time scheduler should survive host tempo automation");
+  require(!scheduled.empty() && scheduled.back().sample_offset == 50,
+          "WAIT elapsed seconds should continue across a DAW tempo change");
+
+  const auto expressive = PikaMidi::compileMusicScript(
+      "import music\n"
+      "music.pitch_bend(8192)\n"
+      "music.slide(60, 72, 1)\n"
+      "music.ratchet(4.1)\n"
+      "music.note(60, 0.5)\n"
+      "music.ratchet_spacing(4.1)\n"
+      "music.note(62, 0.5)\n");
+  require(expressive.succeeded, expressive.error.c_str());
+  require(std::any_of(expressive.plan.events.begin(),
+                      expressive.plan.events.end(),
+                      [](const logo_midi::MidiEvent& event) {
+                        return (event.status & 0xf0) == 0xe0;
+                      }),
+          "pitch-bend and slide commands should create MIDI pitch events");
+
+  const auto invalid_note =
+      PikaMidi::compileMusicScript("import music\nmusic.note(200, 1)\n");
+  require(!invalid_note.succeeded, "out-of-range pitches should be rejected");
+  require(invalid_note.error.find("Pitch") != std::string::npos,
+          "music command errors should be shown to the editor");
+
+  const auto endless_loop = PikaMidi::compileMusicScript(
+      "while True:\n"
+      "    pass\n");
+  require(!endless_loop.succeeded,
+          "unbounded Python loops must be stopped by the instruction budget");
+  require(endless_loop.error.find("safety limit") != std::string::npos,
+          "instruction limit failures should be explained clearly");
+
+  const auto caught_endless_loop = PikaMidi::compileMusicScript(
+      "try:\n"
+      "    while True:\n"
+      "        pass\n"
+      "except RuntimeError:\n"
+      "    pass\n");
+  require(!caught_endless_loop.succeeded,
+          "Python exception handlers must not catch the safety stop");
+
+  const auto dynamic_exec =
+      PikaMidi::compileMusicScript("exec('while True: pass')\n");
+  require(!dynamic_exec.succeeded,
+          "dynamic exec must be disabled to preserve the execution limit");
+
+  const auto too_short_loop = PikaMidi::compileMusicScript(
+      "import music\n"
+      "music.note(60, 0.001)\n");
+  require(!too_short_loop.succeeded,
+          "very short MIDI loops should be rejected before playback");
+
+  auto corrupt_bytes = bytes;
+  corrupt_bytes[0] ^= 0xff;
+  require(!PikaMidi::decodeMidiPlan(corrupt_bytes.data(),
+                                    corrupt_bytes.size(), decoded, error),
+          "invalid MIDI plan messages should be rejected");
+
+  std::cout << "PikaPython music scripts compile, schedule and stay bounded.\n";
+  return 0;
+}

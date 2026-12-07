@@ -1,0 +1,40 @@
+import music
+
+music.tempo(110)
+music.channel(1)
+music.velocity(96)
+music.gate(0.85)
+music.swing(58)
+
+# C minor bass groove; repeat these four bars with the plug-in's Loop control.
+music.note(36, 0.75)
+music.rest(0.25)
+music.note(36, 0.5)
+music.rest(0.5)
+music.note(43, 0.75)
+music.rest(0.25)
+music.note(31, 1.0)
+
+music.note(36, 0.75)
+music.rest(0.25)
+music.note(36, 0.5)
+music.rest(0.5)
+music.note(46, 0.75)
+music.rest(0.25)
+music.note(31, 1.0)
+
+music.note(36, 0.75)
+music.rest(0.25)
+music.note(36, 0.5)
+music.rest(0.5)
+music.note(43, 0.75)
+music.rest(0.25)
+music.note(31, 1.0)
+
+music.note(36, 0.75)
+music.rest(0.25)
+music.note(38, 0.5)
+music.rest(0.5)
+music.note(43, 0.75)
+music.rest(0.25)
+music.note(31, 1.0)

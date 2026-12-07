@@ -338,6 +338,7 @@
         <a href="#graphics">Turtle graphics</a>
         <a href="#examples">Examples</a>
         <a href="#limits">Limits and notes</a>
+        <a href="#dexter-us">About Dexter U.S.</a>
       </nav>
     </aside>
 
@@ -376,14 +377,22 @@ logo-midi --version</code></pre>
               <tr><td><code>WAIT ticks</code></td><td>Pause using Logo’s 1/60-second ticks. 60 ticks equal one second; the renderer converts that time to beats using the current tempo.</td></tr>
               <tr><td><code>NOTE pitch beats</code></td><td>Play one MIDI pitch (0–127) for the requested number of beats.</td></tr>
               <tr><td><code>CHORD [pitches] beats</code></td><td>Play a list of MIDI pitches together.</td></tr>
+              <tr><td><code>KEY tonic mode</code></td><td>Select a tonic and natural <code>MAJOR</code> or <code>MINOR</code> scale, for example <code>KEY C MINOR</code>. A key without an octave uses octave 4; you can write <code>KEY F#3 MAJOR</code> to choose one.</td></tr>
+              <tr><td><code>DEGREE number</code></td><td>Reporter that returns a MIDI pitch for a scale degree. Degree 1 is the tonic; degrees continue across octaves. With no <code>KEY</code> command, the default is C major with C4 as degree 1.</td></tr>
+              <tr><td><code>RATCHET density</code></td><td>Apply to the next NOTE or CHORD. Density 4 gives four hits; 4.1 gives five hits with spacing based on 4.1 subdivisions. The note duration and tempo stay unchanged.</td></tr>
+              <tr><td><code>RATCHETSPACING density</code></td><td>Apply to the next NOTE or CHORD while keeping the lower whole hit count. For example, 4.1 gives four hits spaced by the 4.1 subdivision and leaves the rest of the note silent. The note duration and tempo stay unchanged.</td></tr>
               <tr><td><code>REST beats</code></td><td>Advance the timeline without playing a note.</td></tr>
               <tr><td><code>STEAL beats</code></td><td>Lengthen the previous note or chord release without moving the timeline cursor.</td></tr>
+              <tr><td><code>EXTEND beats</code></td><td>Lengthen the previous note or chord release and advance the timeline cursor by the same number of beats.</td></tr>
               <tr><td><code>ANTICIPATE beats</code></td><td>Start the next note or chord early without moving the timeline cursor.</td></tr>
+              <tr><td><code>SWING percent</code></td><td>Set the eighth-note pair ratio from 50 (straight) to 75. For example, <code>SWING 58</code> places the offbeat at 58% of the beat and the next beat remains on time.</td></tr>
               <tr><td><code>VELOCITY value</code></td><td>Set note velocity, from 1 to 127.</td></tr>
               <tr><td><code>CHANNEL value</code></td><td>Select a MIDI channel, from 1 to 16.</td></tr>
               <tr><td><code>GATE value</code></td><td>Set note length as a fraction of its duration; greater than 0 and at most 1.</td></tr>
               <tr><td><code>CC controller value</code></td><td>Send a MIDI control-change event. Controller and value are each 0–127.</td></tr>
               <tr><td><code>PROGRAM value</code></td><td>Send a program change, from 0 to 127.</td></tr>
+              <tr><td><code>PITCHBEND value</code></td><td>Send a 14-bit MIDI pitch bend from 0 (maximum down) to 16383 (maximum up); 8192 is centered. The receiving instrument sets the bend range. Send 8192 again to reset.</td></tr>
+              <tr><td><code>SLIDE start end beats</code></td><td>Play one held note from the start pitch while sending a timed pitch-bend ramp toward the end pitch, then reset to center. Set the receiving instrument's bend range to the interval size for the target pitch. The pitch wheel is channel-wide, so overlapping notes on that channel follow the same bend.</td></tr>
               <tr><td><code>RERANDOM [seed]</code></td><td>Reset the random sequence. An optional nonnegative seed makes it repeatable.</td></tr>
             </tbody>
           </table>
@@ -397,6 +406,36 @@ REPEAT COUNT :SCALE [
 CHORD [60 64 67] 1
 WAIT 30
 REST 0.5</code></pre>
+        <p>Use scale degrees when a script should follow a key. Ratchets repeat the next note or chord without changing its total beat duration:</p>
+        <pre><code>KEY C MINOR
+RATCHET 4.1
+NOTE DEGREE 1 1
+RATCHETSPACING 4.1
+NOTE DEGREE 5 1
+CHORD [DEGREE 1 DEGREE 3 DEGREE 5] 1</code></pre>
+        <p><code>SWING 58</code> lengthens the first eighth of each pair and shortens the second; <code>SWING 50</code> restores straight timing.</p>
+        <pre><code>SWING 58
+NOTE 60 0.5
+NOTE 62 0.5
+SWING 50</code></pre>
+        <p><code>EXTEND</code> lengthens the previous note and advances the cursor by the same amount. Its duration can change inside a loop with Logo arithmetic:</p>
+        <pre><code>GATE 1
+MAKE "DURATION 0.5
+REPEAT 2 [
+  NOTE 60 :DURATION
+  EXTEND 0.25
+  MAKE "DURATION DIFFERENCE :DURATION 0.125
+]</code></pre>
+        <p>Pitch bend values are 14-bit MIDI values; the receiving instrument determines their semitone range. The included <code>pitchbend-sweep.lgo</code> example demonstrates bends and resets to center.</p>
+        <pre><code>PITCHBEND 8192
+NOTE 60 1
+PITCHBEND 12288
+NOTE 60 1
+PITCHBEND 8192</code></pre>
+        <p>The <code>pitch-slide.lgo</code> sample plays a two-beat upward glide followed by a two-beat downward glide. Set the receiving instrument's bend range to seven semitones first.</p>
+        <pre><code>GATE 1
+SLIDE 60 67 2
+SLIDE 67 60 2</code></pre>
         <div class="callout">
           DAW tempo sync is an optional VST setting, not a Logo command. The command-line MIDI renderer uses the script’s internal tempo.
         </div>
@@ -481,14 +520,21 @@ LABEL "Logo MIDI"</code></pre>
 
       <section id="examples">
         <h2>Example scripts</h2>
-        <p>The Windows package places the scripts in the <code>examples</code> folder beside this help file.</p>
+        <p>The Windows package places scripts in <code>examples</code> and copies loadable examples into the VST editor's <code>Scripts</code> folder.</p>
         <ul class="example-list">
           <li><a href="examples/scale.lgo">scale.lgo</a><span>A short MIDI scale.</span></li>
           <li><a href="examples/music-command-tour.lgo">music-command-tour.lgo</a><span>Practical tour of the music commands.</span></li>
           <li><a href="examples/music-commands-reference.lgo">music-commands-reference.lgo</a><span>Reference script for MIDI commands.</span></li>
-          <li><a href="examples/timing-ornaments.lgo">timing-ornaments.lgo</a><span>Demonstrates STEAL and ANTICIPATE.</span></li>
+          <li><a href="examples/scale-and-ratchet.lgo">scale-and-ratchet.lgo</a><span>Major/minor scale degrees and both ratchet modes.</span></li>
+          <li><a href="examples/timing-ornaments.lgo">timing-ornaments.lgo</a><span>Demonstrates STEAL, EXTEND, and ANTICIPATE.</span></li>
           <li><a href="examples/music-expressions.lgo">music-expressions.lgo</a><span>Variables, reporters, arithmetic, and random values.</span></li>
           <li><a href="examples/music-logo-language.lgo">music-logo-language.lgo</a><span>Words, lists, procedures, and control flow.</span></li>
+          <li><a href="examples/major-chord-progression.lgo">major-chord-progression.lgo</a><span>A C-major I-V-vi-IV chord loop.</span></li>
+          <li><a href="examples/minor-bass-groove.lgo">minor-bass-groove.lgo</a><span>A two-bar C-minor bass groove.</span></li>
+          <li><a href="examples/gm-drum-groove.lgo">gm-drum-groove.lgo</a><span>A four-bar General MIDI rock beat.</span></li>
+          <li><a href="examples/random-scale-melody.lgo">random-scale-melody.lgo</a><span>A repeatable melody from A natural minor.</span></li>
+          <li><a href="examples/timing-and-ratchet-fill.lgo">timing-and-ratchet-fill.lgo</a><span>Timing offsets and both ratchet modes.</span></li>
+          <li><a href="examples/swing-groove.lgo">swing-groove.lgo</a><span>Compares straight eighths with 58/42 swing.</span></li>
           <li><a href="examples/graphics-command-tour.lgo">graphics-command-tour.lgo</a><span>Drawing commands for the CLI or VST editor.</span></li>
           <li><a href="examples/turtle-square.lgo">turtle-square.lgo</a><span>A compact turtle-drawing example.</span></li>
           <li><a href="examples/conditional-shapes.lgo">conditional-shapes.lgo</a><span>Procedures and conditional drawing.</span></li>
@@ -508,6 +554,12 @@ LABEL "Logo MIDI"</code></pre>
           <li>The original FMSLogo source and license notices are preserved in the source repository; the Windows package includes <code>LICENSE-FMSLOGO.TXT</code>.</li>
         </ul>
         <p class="muted">This help page is self-contained; the source repository contains the deeper implementation notes.</p>
+      </section>
+
+      <section id="dexter-us">
+        <h2>About Dexter U.S.</h2>
+        <p>Dexter U.S. is the manufacturer of Logo MIDI. Logo MIDI brings Logo-style scripting to music creation, with tools for rendering MIDI patterns from the command line and sending MIDI from a VST3 plugin to a DAW.</p>
+        <p>Dexter U.S.'s music and websites are available on 150 platforms worldwide.</p>
       </section>
     </main>
   </div>

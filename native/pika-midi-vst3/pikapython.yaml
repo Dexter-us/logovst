@@ -1,0 +1,21 @@
+version: 1
+
+dependencies:
+  - pikapython-kernel==2.0.0
+
+packages:
+  sourceUrl: https://github.com/pikasTech/PikaPython.git
+  ref: 6adf365da5e806e95cfb90461050099542b97e1a
+
+capability:
+  configFile: .pikapython/source/config/pikapython-capabilities.yaml
+  profile: runtime-full
+
+targets:
+  runtime:
+    adapter: cmake
+    projectFile: CMakeLists.txt
+    targetName: pika_midi_runtime
+    buildDirectory: .pikapython/build/runtime
+
+defaultTarget: runtime

@@ -1,0 +1,81 @@
+diff --git a/pikapython-kernel/pika_kernel.h b/pikapython-kernel/pika_kernel.h
+--- a/pikapython-kernel/pika_kernel.h
++++ b/pikapython-kernel/pika_kernel.h
+@@ -88,5 +88,6 @@
+     uint32_t value_capacity;
+     PikaRuntimeValue* typed_values;
+     uint32_t typed_value_capacity;
+     PikaObjectStorage* objects;
++    uint64_t instruction_limit;
+ } PikaStorage;
+diff --git a/pikapython-kernel/runtime_internal.h b/pikapython-kernel/runtime_internal.h
+--- a/pikapython-kernel/runtime_internal.h
++++ b/pikapython-kernel/runtime_internal.h
+@@ -72,6 +72,7 @@
+     uint32_t value_capacity;
+     const PikaOutput* output;
+     PikaResult* result;
+     PikaMetrics* metrics;
++    uint64_t instruction_limit;
+     uintptr_t stack_origin;
+ } PikaRuntimeContext;
+diff --git a/pikapython-kernel/runtime_common.c b/pikapython-kernel/runtime_common.c
+--- a/pikapython-kernel/runtime_common.c
++++ b/pikapython-kernel/runtime_common.c
+@@ -754,4 +754,5 @@
+     context->output = output;
+     context->result = result;
+     context->metrics = metrics;
++    context->instruction_limit = storage->instruction_limit;
+     context->stack_origin = stack_origin;
+diff --git a/pikapython-kernel/register_engine.c b/pikapython-kernel/register_engine.c
+--- a/pikapython-kernel/register_engine.c
++++ b/pikapython-kernel/register_engine.c
+@@ -226,6 +226,13 @@
+             current_index = frame->instruction_index;
+             instruction =
+                 &context->program->instructions[current_index];
+             ++instruction_count;
++            if (context->instruction_limit != 0u &&
++                instruction_count > context->instruction_limit) {
++                context->metrics->instruction_count = instruction_count;
++                pika_runtime_set_error(
++                    context, PIKA_STATUS_FRONTEND_LIMIT, current_index);
++                return PIKA_STATUS_FRONTEND_LIMIT;
++            }
+ 
+             switch ((PikaOpcode)instruction->opcode) {
+diff --git a/pikapython-kernel/segmented_engine.c b/pikapython-kernel/segmented_engine.c
+--- a/pikapython-kernel/segmented_engine.c
++++ b/pikapython-kernel/segmented_engine.c
+@@ -73,7 +73,14 @@
+             current_index = frame->instruction_index;
+             instruction =
+                 &instruction_storage[
+                     current_index - instruction_storage_base];
+             ++instruction_count;
++            if (context->instruction_limit != 0u &&
++                instruction_count > context->instruction_limit) {
++                context->metrics->instruction_count = instruction_count;
++                pika_runtime_set_error(
++                    context, PIKA_STATUS_FRONTEND_LIMIT, current_index);
++                return PIKA_STATUS_FRONTEND_LIMIT;
++            }
+ 
+             switch ((PikaOpcode)instruction->opcode) {
+diff --git a/pikapython-kernel/typed_engine.c b/pikapython-kernel/typed_engine.c
+--- a/pikapython-kernel/typed_engine.c
++++ b/pikapython-kernel/typed_engine.c
+@@ -1091,5 +1091,12 @@
+         current_index = frame->instruction_index;
+         instruction = &instruction_storage[
+             current_index - instruction_storage_base];
+         ++instruction_count;
++        if (context->instruction_limit != 0u &&
++            instruction_count > context->instruction_limit) {
++            context->metrics->instruction_count = instruction_count;
++            pika_runtime_set_error(
++                context, PIKA_STATUS_FRONTEND_LIMIT, current_index);
++            return PIKA_STATUS_FRONTEND_LIMIT;
++        }
+         switch ((PikaOpcode)instruction->opcode) {

@@ -1,0 +1,17 @@
+; One-bar GM-style rock groove, repeated four times.
+; Use a General MIDI drum kit on channel 10 (kick 36, snare 38, hat 42).
+TEMPO 100
+CHANNEL 10
+VELOCITY 98
+GATE 0.9
+
+REPEAT 4 [
+  CHORD [36 42] 0.5
+  NOTE 42 0.5
+  CHORD [38 42] 0.5
+  NOTE 42 0.5
+  CHORD [36 42] 0.5
+  NOTE 42 0.5
+  CHORD [38 42] 0.5
+  NOTE 42 0.5
+]
