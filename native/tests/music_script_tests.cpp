@@ -139,6 +139,27 @@ void compiles_steal_and_anticipate_commands() {
           "the anticipated note duration should start from its earlier onset");
 }
 
+void extend_advances_the_cursor_after_lengthening_the_previous_note() {
+  const auto engine = logo_midi::compile_music_script(
+      "GATE 1\n"
+      "NOTE 60 1\n"
+      "EXTEND 0.25\n"
+      "NOTE 64 1\n");
+  require(engine.events().size() == 4, "EXTEND should preserve both notes");
+  require(std::abs(engine.events()[1].beat - 1.25) < 1e-9,
+          "EXTEND should lengthen the previous note by the requested beats");
+  require(std::abs(engine.events()[2].beat - 1.25) < 1e-9,
+          "the next note should begin after the extended timeline position");
+  require(std::abs(engine.beat_position() - 2.25) < 1e-9,
+          "EXTEND should advance the timeline cursor");
+
+  const auto loop_engine = logo_midi::compile_music_script(
+      "GATE 1\n"
+      "REPEAT 2 [ NOTE 60 0.5 EXTEND 0.25 ]\n");
+  require(std::abs(loop_engine.beat_position() - 1.5) < 1e-9,
+          "EXTEND should work inside a repeated music block");
+}
+
 void swings_eighth_note_pairs_and_can_return_to_straight_timing() {
   const auto engine = logo_midi::compile_music_script(
       "SWING 58\n"
@@ -411,6 +432,7 @@ int main() {
     rejects_invalid_commands_with_line_number();
     records_tempo_changes_for_realtime_playback();
     compiles_steal_and_anticipate_commands();
+    extend_advances_the_cursor_after_lengthening_the_previous_note();
     swings_eighth_note_pairs_and_can_return_to_straight_timing();
     maps_scale_degrees_for_major_and_minor_keys();
     ratchet_commands_keep_note_duration_and_use_fractional_spacing();

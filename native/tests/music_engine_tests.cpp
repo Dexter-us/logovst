@@ -113,6 +113,16 @@ int main() {
   assert(std::abs(timing_engine.events()[2].beat - 1.05) < 1e-9);
   assert(std::abs(timing_engine.events()[3].beat - 1.7) < 1e-9);
 
+  logo_midi::MusicEngine extended_timing_engine;
+  extended_timing_engine.set_gate(1.0);
+  extended_timing_engine.note(60, 1.0);
+  extended_timing_engine.extend(0.25);
+  assert(extended_timing_engine.beat_position() == 1.25);
+  assert(std::abs(extended_timing_engine.events()[1].beat - 1.25) < 1e-9);
+  extended_timing_engine.note(64, 1.0);
+  assert(std::abs(extended_timing_engine.events()[2].beat - 1.25) < 1e-9);
+  assert(std::abs(extended_timing_engine.beat_position() - 2.25) < 1e-9);
+
   logo_midi::MusicEngine wait_engine;
   wait_engine.set_tempo(120);
   wait_engine.wait(60);

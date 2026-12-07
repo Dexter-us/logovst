@@ -213,7 +213,7 @@ bool is_builtin_name(const std::string& name) {
   static const std::vector<std::string> names = {
       "TEMPO", "WAIT", "VELOCITY", "CHANNEL", "GATE", "REST", "PROGRAM",
       "PITCHBEND",
-      "NOTE", "CHORD", "CC", "STEAL", "ANTICIPATE", "RATCHET",
+      "NOTE", "CHORD", "CC", "STEAL", "EXTEND", "ANTICIPATE", "RATCHET",
       "RATCHETSPACING", "SWING", "SLIDE", "KEY", "DEGREE", "SYNC", "MAKE",
       "LOCAL", "LOCALMAKE", "RERANDOM", "REPEAT", "REPCOUNT", "IF",
       "IFELSE", "WHILE", "UNTIL", "FOREVER", "OUTPUT", "OP", "STOP",
@@ -1314,7 +1314,8 @@ class MusicLogoInterpreter {
       if (command == "TEMPO" || command == "WAIT" ||
           command == "VELOCITY" || command == "CHANNEL" ||
           command == "GATE" || command == "REST" || command == "PROGRAM" ||
-          command == "STEAL" || command == "ANTICIPATE" ||
+          command == "STEAL" || command == "EXTEND" ||
+          command == "ANTICIPATE" ||
           command == "RATCHET" || command == "RATCHETSPACING" ||
           command == "SWING" || command == "PITCHBEND") {
         const auto value = parse_expression(tokens, position);
@@ -1334,6 +1335,7 @@ class MusicLogoInterpreter {
           }
         }
         else if (command == "STEAL") engine_.steal(number);
+        else if (command == "EXTEND") engine_.extend(number);
         else if (command == "ANTICIPATE") engine_.anticipate(number);
         else if (command == "SWING") {
           try {

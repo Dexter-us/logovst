@@ -29,6 +29,7 @@ class MusicEngine final : public MusicCommandSink {
   void chord(const std::vector<int>& pitches, double duration);
   void chord(const int* pitches, int count, double duration) override;
   void steal(double beats) override;
+  void extend(double beats) override;
   void anticipate(double beats) override;
   void rest(double duration) override;
   void wait(double logo_ticks);

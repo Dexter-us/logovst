@@ -1,0 +1,51 @@
+name: Publish Logo MIDI help
+
+on:
+  push:
+    branches:
+      - feature/scale-aware-ratchets
+    paths:
+      - "native/help.html"
+      - "native/examples/**"
+      - ".github/workflows/help-pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out project
+        uses: actions/checkout@v4
+
+      - name: Prepare manual and linked examples
+        run: |
+          mkdir -p _site/examples
+          cp native/help.html _site/index.html
+          cp native/examples/*.lgo _site/examples/
+          touch _site/.nojekyll
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish help site
+        id: deployment
+        uses: actions/deploy-pages@v4

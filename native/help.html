@@ -382,6 +382,7 @@ logo-midi --version</code></pre>
               <tr><td><code>RATCHETSPACING density</code></td><td>Apply to the next NOTE or CHORD while keeping the lower whole hit count. For example, 4.1 gives four hits spaced by the 4.1 subdivision and leaves the rest of the note silent. The note duration and tempo stay unchanged.</td></tr>
               <tr><td><code>REST beats</code></td><td>Advance the timeline without playing a note.</td></tr>
               <tr><td><code>STEAL beats</code></td><td>Lengthen the previous note or chord release without moving the timeline cursor.</td></tr>
+              <tr><td><code>EXTEND beats</code></td><td>Lengthen the previous note or chord release and advance the timeline cursor by the same number of beats.</td></tr>
               <tr><td><code>ANTICIPATE beats</code></td><td>Start the next note or chord early without moving the timeline cursor.</td></tr>
               <tr><td><code>SWING percent</code></td><td>Set the eighth-note pair ratio from 50 (straight) to 75. For example, <code>SWING 58</code> places the offbeat at 58% of the beat and the next beat remains on time.</td></tr>
               <tr><td><code>VELOCITY value</code></td><td>Set note velocity, from 1 to 127.</td></tr>
@@ -416,6 +417,14 @@ CHORD [DEGREE 1 DEGREE 3 DEGREE 5] 1</code></pre>
 NOTE 60 0.5
 NOTE 62 0.5
 SWING 50</code></pre>
+        <p><code>EXTEND</code> lengthens the previous note and advances the cursor by the same amount. Its duration can change inside a loop with Logo arithmetic:</p>
+        <pre><code>GATE 1
+MAKE "DURATION 0.5
+REPEAT 2 [
+  NOTE 60 :DURATION
+  EXTEND 0.25
+  MAKE "DURATION DIFFERENCE :DURATION 0.125
+]</code></pre>
         <p>Pitch bend values are 14-bit MIDI values; the receiving instrument determines their semitone range. The included <code>pitchbend-sweep.lgo</code> example demonstrates bends and resets to center.</p>
         <pre><code>PITCHBEND 8192
 NOTE 60 1
@@ -516,7 +525,7 @@ LABEL "Logo MIDI"</code></pre>
           <li><a href="examples/music-command-tour.lgo">music-command-tour.lgo</a><span>Practical tour of the music commands.</span></li>
           <li><a href="examples/music-commands-reference.lgo">music-commands-reference.lgo</a><span>Reference script for MIDI commands.</span></li>
           <li><a href="examples/scale-and-ratchet.lgo">scale-and-ratchet.lgo</a><span>Major/minor scale degrees and both ratchet modes.</span></li>
-          <li><a href="examples/timing-ornaments.lgo">timing-ornaments.lgo</a><span>Demonstrates STEAL and ANTICIPATE.</span></li>
+          <li><a href="examples/timing-ornaments.lgo">timing-ornaments.lgo</a><span>Demonstrates STEAL, EXTEND, and ANTICIPATE.</span></li>
           <li><a href="examples/music-expressions.lgo">music-expressions.lgo</a><span>Variables, reporters, arithmetic, and random values.</span></li>
           <li><a href="examples/music-logo-language.lgo">music-logo-language.lgo</a><span>Words, lists, procedures, and control flow.</span></li>
           <li><a href="examples/major-chord-progression.lgo">major-chord-progression.lgo</a><span>A C-major I-V-vi-IV chord loop.</span></li>

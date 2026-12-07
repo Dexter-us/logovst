@@ -211,6 +211,18 @@ void MusicEngine::steal(double beats) {
   }
 }
 
+void MusicEngine::extend(double beats) {
+  require_duration(beats);
+  if (last_note_off_events_.empty()) {
+    throw std::invalid_argument("EXTEND must follow a NOTE or CHORD.");
+  }
+  if (!std::isfinite(beat_position_ + beats)) {
+    throw std::overflow_error("Musical timeline exceeded its supported range.");
+  }
+  steal(beats);
+  advance(beats);
+}
+
 void MusicEngine::anticipate(double beats) {
   require_duration(beats);
   if (beats > beat_position_) {
