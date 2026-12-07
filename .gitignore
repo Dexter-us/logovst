@@ -62,3 +62,4 @@ native/pika-midi-vst3/.pikapython/
 native/pika-midi-vst3/pikapython-kernel/
 native/pika-midi-vst3/pikapython-generated/
 native/pika-midi-vst3/pikapython-packages/
+native/pika-midi-vst3/_math.pyi
