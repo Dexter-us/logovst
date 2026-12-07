@@ -65,6 +65,30 @@ if(LOGO_MIDI_BUILD_TESTS)
   target_link_libraries(logo_midi_turtle_tests PRIVATE logo_midi_engine)
   add_test(NAME logo_midi_turtle_tests COMMAND logo_midi_turtle_tests)
 
+  add_executable(logo_midi_syntax_highlighter_tests
+    tests/logo_syntax_highlighter_tests.cpp
+    vst3/source/logo_syntax_highlighter.cpp
+  )
+  target_include_directories(logo_midi_syntax_highlighter_tests
+    PRIVATE vst3/source
+  )
+  target_compile_features(logo_midi_syntax_highlighter_tests PRIVATE cxx_std_17)
+  add_test(NAME logo_midi_syntax_highlighter_tests
+    COMMAND logo_midi_syntax_highlighter_tests
+  )
+
+  add_executable(logo_midi_command_catalog_tests
+    tests/logo_command_catalog_tests.cpp
+    vst3/source/logo_command_catalog.cpp
+  )
+  target_include_directories(logo_midi_command_catalog_tests
+    PRIVATE vst3/source
+  )
+  target_compile_features(logo_midi_command_catalog_tests PRIVATE cxx_std_17)
+  add_test(NAME logo_midi_command_catalog_tests
+    COMMAND logo_midi_command_catalog_tests
+  )
+
   add_test(
     NAME logo_midi_cli_graphics_tests
     COMMAND ${CMAKE_COMMAND}
@@ -156,6 +180,44 @@ if(LOGO_MIDI_BUILD_VST3)
   if(NOT VST3_SDK_ROOT OR NOT EXISTS "${VST3_SDK_ROOT}/CMakeLists.txt")
     message(FATAL_ERROR
       "LOGO_MIDI_BUILD_VST3 requires VST3_SDK_ROOT to point to a VST3 SDK checkout.")
+  endif()
+
+  set(VSTGUI_TEXT_EDITOR_HEADER
+    "${VST3_SDK_ROOT}/vstgui4/vstgui/lib/ctexteditor.h")
+  if(NOT EXISTS "${VSTGUI_TEXT_EDITOR_HEADER}")
+    message(FATAL_ERROR
+      "The VST3 SDK is missing VSTGUI's text editor header.")
+  endif()
+  file(READ "${VSTGUI_TEXT_EDITOR_HEADER}" VSTGUI_TEXT_EDITOR_CONTENT)
+  if(NOT VSTGUI_TEXT_EDITOR_CONTENT MATCHES "getSelectionRange")
+    # The pinned VSTGUI editor API does not expose caret selection or safe
+    # range replacement, which completion needs.
+    find_package(Git REQUIRED)
+    execute_process(
+      COMMAND "${GIT_EXECUTABLE}" -C "${VST3_SDK_ROOT}/vstgui4" rev-parse HEAD
+      RESULT_VARIABLE VSTGUI_REVISION_RESULT
+      OUTPUT_VARIABLE VSTGUI_REVISION
+      OUTPUT_STRIP_TRAILING_WHITESPACE
+    )
+    if(NOT VSTGUI_REVISION_RESULT EQUAL 0 OR
+       NOT VSTGUI_REVISION STREQUAL
+         "5db272256172557818b6158cf0bb2c4410bddb25")
+      message(FATAL_ERROR
+        "The Logo MIDI caret-access patch expects VSTGUI commit "
+        "5db272256172557818b6158cf0bb2c4410bddb25.")
+    endif()
+    execute_process(
+      COMMAND "${GIT_EXECUTABLE}" -C "${VST3_SDK_ROOT}/vstgui4" apply
+        --unidiff-zero
+        "${CMAKE_CURRENT_SOURCE_DIR}/vst3/patches/vstgui-editor-completion.patch"
+      RESULT_VARIABLE VSTGUI_PATCH_RESULT
+      ERROR_VARIABLE VSTGUI_PATCH_ERROR
+    )
+    if(NOT VSTGUI_PATCH_RESULT EQUAL 0)
+      message(FATAL_ERROR
+        "Could not apply the Logo MIDI VSTGUI text-editor patch: "
+        "${VSTGUI_PATCH_ERROR}")
+    endif()
   endif()
 
   set(SMTG_ENABLE_VST3_PLUGIN_EXAMPLES OFF CACHE BOOL "" FORCE)

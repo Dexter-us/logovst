@@ -7,6 +7,10 @@ smtg_add_vst3plugin(logo-midi-vst3
   source/controller.hpp
   source/graphics_canvas_view.cpp
   source/graphics_canvas_view.hpp
+  source/logo_command_catalog.cpp
+  source/logo_command_catalog.hpp
+  source/logo_syntax_highlighter.cpp
+  source/logo_syntax_highlighter.hpp
   source/logo_workspace_view.cpp
   source/logo_workspace_view.hpp
   source/ids.hpp
