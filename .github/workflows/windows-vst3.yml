@@ -60,6 +60,7 @@ jobs:
             -DLOGO_MIDI_BUILD_TESTS=ON `
             -DLOGO_MIDI_BUILD_VST3=ON `
             -DLOGO_MIDI_BUILD_PIKA_VST3=ON `
+            -DLOGO_MIDI_BUILD_PYSHIFT_DELAY_VST3=ON `
             "-DVST3_SDK_ROOT=$env:RUNNER_TEMP\vst3sdk" `
             -DSMTG_RUN_VST_VALIDATOR=ON `
             -DSMTG_CREATE_PLUGIN_LINK=OFF
@@ -92,6 +93,11 @@ jobs:
           if (-not (Test-Path -LiteralPath $pikaBundle -PathType Container)) {
             throw "The PyLogo Groove VST3 bundle was not created at $pikaBundle"
           }
+          $pyShiftBundle = Join-Path $env:RUNNER_TEMP `
+            "logo-vst3-build\VST3\Release\pyshift-delay-vst3.vst3"
+          if (-not (Test-Path -LiteralPath $pyShiftBundle -PathType Container)) {
+            throw "The PyShift Delay VST3 bundle was not created at $pyShiftBundle"
+          }
 
           $moduleInfo = Join-Path $bundle "Contents\Resources\moduleinfo.json"
           if (-not (Test-Path -LiteralPath $moduleInfo -PathType Leaf)) {
@@ -110,11 +116,21 @@ jobs:
           if ($pikaMetadata -notmatch '"Vendor"\s*:\s*"Dexter U\.S\."') {
             throw "The PyLogo Groove VST3 bundle does not identify Dexter U.S. as vendor"
           }
+          $pyShiftModuleInfo = Join-Path $pyShiftBundle `
+            "Contents\Resources\moduleinfo.json"
+          if (-not (Test-Path -LiteralPath $pyShiftModuleInfo -PathType Leaf)) {
+            throw "The PyShift Delay VST3 bundle is missing moduleinfo.json"
+          }
+          $pyShiftMetadata = Get-Content -LiteralPath $pyShiftModuleInfo -Raw
+          if ($pyShiftMetadata -notmatch '"Vendor"\s*:\s*"Dexter U\.S\."') {
+            throw "The PyShift Delay VST3 bundle does not identify Dexter U.S. as vendor"
+          }
 
           $stage = Join-Path $env:RUNNER_TEMP "logo-midi-package"
           New-Item -ItemType Directory -Path $stage -Force | Out-Null
           Copy-Item -LiteralPath $bundle -Destination $stage -Recurse
           Copy-Item -LiteralPath $pikaBundle -Destination $stage -Recurse
+          Copy-Item -LiteralPath $pyShiftBundle -Destination $stage -Recurse
           $cli = Join-Path $env:RUNNER_TEMP `
             "logo-vst3-build\Release\logo-midi.exe"
           if (-not (Test-Path -LiteralPath $cli -PathType Leaf)) {
@@ -134,27 +150,40 @@ jobs:
             -Destination $pikaExamples -Force
           Copy-Item -Path "native\pika-midi-vst3\examples\*.py" `
             -Destination $scripts -Force
+          $pyShiftExamples = Join-Path $stage "examples\pyshift-delay"
+          New-Item -ItemType Directory -Path $pyShiftExamples -Force | Out-Null
+          Copy-Item -Path "native\pika-pitchshift-delay-vst3\examples\*.py" `
+            -Destination $pyShiftExamples -Force
+          Copy-Item -Path "native\pika-pitchshift-delay-vst3\examples\*.py" `
+            -Destination $scripts -Force
           Copy-Item -LiteralPath "native\help.html" `
             -Destination (Join-Path $stage "help.html")
           $pikaHelpDirectory = Join-Path $stage "pika-midi-vst3"
           New-Item -ItemType Directory -Path $pikaHelpDirectory -Force | Out-Null
           Copy-Item -LiteralPath "native\pika-midi-vst3\help.html" `
             -Destination (Join-Path $pikaHelpDirectory "help.html")
+          $pyShiftHelpDirectory = Join-Path $stage "pyshift-delay-vst3"
+          New-Item -ItemType Directory -Path $pyShiftHelpDirectory -Force | Out-Null
+          Copy-Item -LiteralPath "native\pika-pitchshift-delay-vst3\help.html" `
+            -Destination (Join-Path $pyShiftHelpDirectory "help.html")
           Copy-Item -LiteralPath "vendor\fmslogo-upstream\LICENSE.TXT" `
             -Destination (Join-Path $stage "LICENSE-FMSLOGO.TXT")
           Copy-Item -LiteralPath "native\pika-midi-vst3\LICENSE-PikaPython.txt" `
             -Destination (Join-Path $stage "LICENSE-PIKAPYTHON.TXT")
           @'
-          Logo MIDI Windows x64 package
+          Logo MIDI and PyShift Delay Windows x64 package
 
           Contents:
             logo-midi.exe             Command-line app
             logo-midi-vst3.vst3       VST3 plugin bundle
             pylogo-groove-vst3.vst3  PyLogo Groove Python MIDI instrument
+            pyshift-delay-vst3.vst3 PyShift Delay Python audio effect
             help.html                 Command and example guide
             pika-midi-vst3\help.html  PyLogo Groove Python and math guide
+            pyshift-delay-vst3\help.html PyShift Delay Python and effect guide
             examples\                 Portable Logo scripts
             examples\pika\            PikaPython MIDI examples
+            examples\pyshift-delay\   PyShift Delay examples
             Scripts\                  Load/Save folder with bundled examples
 
           Render a drawing:
@@ -165,6 +194,7 @@ jobs:
 
           Copy logo-midi-vst3.vst3 to a VST3 plug-in folder to use it in a DAW.
           PyLogo Groove is a separate instrument that accepts Python music scripts.
+          PyShift Delay is a separate audio effect with Python-defined pitch-shifted taps.
           Keep Scripts\ beside examples\ for portable Load and Save defaults.
           When installed by itself, PyLogo Groove uses
           %LOCALAPPDATA%\Dexter U.S.\PyLogo Groove\Scripts. The selected folder

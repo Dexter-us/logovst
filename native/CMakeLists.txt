@@ -5,6 +5,8 @@ option(LOGO_MIDI_BUILD_TESTS "Build the engine tests" ON)
 option(LOGO_MIDI_BUILD_VST3 "Build the Logo MIDI VST3 instrument" OFF)
 option(LOGO_MIDI_BUILD_PIKA_VST3
   "Build the separate PikaPython MIDI instrument VST3" OFF)
+option(LOGO_MIDI_BUILD_PYSHIFT_DELAY_VST3
+  "Build the standalone PyShift Delay VST3 effect" OFF)
 option(LOGO_MIDI_BUILD_PIKA_RUNTIME
   "Build and test the PikaPython music runtime without a VST3 SDK" OFF)
 option(LOGO_MIDI_BUILD_BENCHMARKS
@@ -233,11 +235,16 @@ if(LOGO_MIDI_BUILD_VST3)
   add_subdirectory("${VST3_SDK_ROOT}" "${CMAKE_CURRENT_BINARY_DIR}/vst3-sdk"
     EXCLUDE_FROM_ALL)
   add_subdirectory(vst3)
-elseif(LOGO_MIDI_BUILD_PIKA_VST3)
+elseif(LOGO_MIDI_BUILD_PIKA_VST3 OR LOGO_MIDI_BUILD_PYSHIFT_DELAY_VST3)
   message(FATAL_ERROR
-    "LOGO_MIDI_BUILD_PIKA_VST3 requires LOGO_MIDI_BUILD_VST3=ON.")
+    "PikaPython VST3 products require LOGO_MIDI_BUILD_VST3=ON.")
 endif()
 
-if(LOGO_MIDI_BUILD_PIKA_VST3 OR LOGO_MIDI_BUILD_PIKA_RUNTIME)
+if(LOGO_MIDI_BUILD_PIKA_VST3 OR LOGO_MIDI_BUILD_PIKA_RUNTIME OR
+   LOGO_MIDI_BUILD_PYSHIFT_DELAY_VST3)
   add_subdirectory(pika-midi-vst3)
+endif()
+
+if(LOGO_MIDI_BUILD_PIKA_RUNTIME OR LOGO_MIDI_BUILD_PYSHIFT_DELAY_VST3)
+  add_subdirectory(pika-pitchshift-delay-vst3)
 endif()

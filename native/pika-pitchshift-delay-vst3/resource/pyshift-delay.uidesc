@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<vstgui-ui-description version="1">
+  <colors>
+    <color name="Panel" rgba="#101827ff"/>
+    <color name="Frame" rgba="#31445eff"/>
+    <color name="Text" rgba="#e6edf8ff"/>
+    <color name="Accent" rgba="#f6be52ff"/>
+  </colors>
+  <template class="CViewContainer" background-color="Panel"
+            minSize="1000, 620" maxSize="1000, 620"
+            name="PyShiftDelayEditor" origin="0, 0" size="1000, 620"
+            transparent="false">
+    <view class="CTextLabel" back-color="Panel" font="~ NormalFontVeryBig"
+          font-color="Text" origin="24, 16" size="600, 34"
+          title="PYSHIFT DELAY  /  PYTHON AUDIO EFFECT"/>
+    <view class="CTextLabel" back-color="Panel" font="~ NormalFontSmall"
+          font-color="Accent" frame-color="Frame" origin="24, 54"
+          size="440, 22" title="DEXTER U.S.  •  PYSHIFT DELAY"/>
+    <view class="CTextLabel" back-color="Panel" font="~ NormalFontSmall"
+          font-color="Text" origin="812, 54" size="164, 22"
+          title="Version 0.1.0.0"/>
+
+    <view class="CViewContainer" custom-view-name="PyShiftDelayWorkspace"
+          background-color="Panel" origin="24, 88" size="952, 430"
+          transparent="false"/>
+
+    <view class="CTextLabel" back-color="Panel" font="~ NormalFontSmall"
+          font-color="Text" origin="24, 528" size="170, 20"
+          title="Pitch behavior"/>
+    <view class="COptionMenu" control-tag="Pitch Mode"
+          font="~ NormalFontSmall" font-color="Text"
+          frame-color="Frame" origin="24, 550" size="170, 28"
+          menu-popup-style="true" menu-check-style="false"/>
+
+    <view class="CTextLabel" back-color="Panel" font="~ NormalFontSmall"
+          font-color="Text" origin="214, 528" size="170, 20"
+          title="Tempo source"/>
+    <view class="COptionMenu" control-tag="Tempo Source"
+          font="~ NormalFontSmall" font-color="Text"
+          frame-color="Frame" origin="214, 550" size="170, 28"
+          menu-popup-style="true" menu-check-style="false"/>
+
+    <view class="CTextLabel" back-color="Panel" font="~ NormalFontSmall"
+          font-color="Text" origin="404, 528" size="190, 20"
+          title="Internal tempo"/>
+    <view class="CSlider" control-tag="Internal BPM" origin="404, 550"
+          size="230, 28" orientation="horizontal" mode="free click"
+          draw-frame="true" draw-back="true" draw-value="true"
+          draw-value-from-center="false" draw-value-inverted="false"
+          draw-value-color="Text" draw-back-color="Frame"
+          draw-frame-color="Frame" handle-bitmap=""
+          min-value="0" max-value="1" default-value="0.333333"
+          wheel-inc-value="0.01"/>
+
+    <view class="CTextLabel" back-color="Panel" font="~ NormalFontSmall"
+          font-color="Text" origin="664, 528" size="180, 20"
+          title="Dry / wet mix"/>
+    <view class="CSlider" control-tag="Dry/Wet" origin="664, 550"
+          size="312, 28" orientation="horizontal" mode="free click"
+          draw-frame="true" draw-back="true" draw-value="true"
+          draw-value-from-center="false" draw-value-inverted="false"
+          draw-value-color="Text" draw-back-color="Frame"
+          draw-frame-color="Frame" handle-bitmap=""
+          min-value="0" max-value="1" default-value="0.35"
+          wheel-inc-value="0.01"/>
+  </template>
+  <control-tags>
+    <control-tag name="Pitch Mode" tag="300"/>
+    <control-tag name="Tempo Source" tag="301"/>
+    <control-tag name="Internal BPM" tag="302"/>
+    <control-tag name="Dry/Wet" tag="303"/>
+  </control-tags>
+</vstgui-ui-description>

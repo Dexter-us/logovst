@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PyShift Delay Help</title>
+  <style>
+    :root { color-scheme: dark; --bg:#101827; --panel:#172338; --line:#31445e; --text:#e6edf8; --muted:#aebdd2; --accent:#f6be52; --code:#0a101b; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font:16px/1.6 system-ui,sans-serif; }
+    main { width:min(980px, calc(100% - 32px)); margin:36px auto; }
+    header, section { border:1px solid var(--line); border-radius:12px; background:var(--panel); padding:24px; margin:0 0 18px; }
+    h1,h2 { line-height:1.2; margin-top:0; }
+    h1 { color:var(--accent); font-size:2rem; }
+    h2 { font-size:1.3rem; }
+    p,li { color:var(--muted); }
+    code,pre { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; }
+    code { color:#9de3d0; }
+    pre { background:var(--code); border:1px solid var(--line); border-radius:8px; color:var(--text); padding:16px; overflow:auto; }
+    table { width:100%; border-collapse:collapse; }
+    th,td { padding:10px 12px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
+    th { color:var(--accent); }
+    a { color:#85d5f0; }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>PyShift Delay</h1>
+    <p><strong>Version 0.1.0.0 · Dexter U.S.</strong></p>
+    <p>PyShift Delay is a Python-controlled VST3 audio effect. Put it on an audio
+      track or bus, prepare an echo script, and play through it. It is an audio
+      effect, not a MIDI instrument.</p>
+  </header>
+
+  <section>
+    <h2>Quick start</h2>
+    <ol>
+      <li>Insert PyShift Delay on an audio track or bus.</li>
+      <li>Keep the example or enter a Python script in the editor.</li>
+      <li>Press <strong>Prepare</strong>. The editor reports how many taps it loaded.</li>
+      <li>Play audio through the track and adjust Dry/Wet and Pitch behavior.</li>
+    </ol>
+    <p>The Python script compiles when you press Prepare. The audio callback
+      processes the prepared tap plan with native DSP; it does not run Python
+      once per sample.</p>
+  </section>
+
+  <section>
+    <h2>Commands</h2>
+    <table>
+      <thead><tr><th>Command</th><th>What it does</th><th>Limits</th></tr></thead>
+      <tbody>
+        <tr><td><code>delay.tap_ms(time, semitones, feedback, level)</code></td>
+          <td>Adds an echo with a fixed millisecond interval.</td>
+          <td>10–4000 ms</td></tr>
+        <tr><td><code>delay.tap_beats(time, semitones, feedback, level)</code></td>
+          <td>Adds an echo whose interval follows the selected tempo source.</td>
+          <td>1/64–2 beats</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li><code>semitones</code>: -12 to +12. Positive values raise the echo pitch.</li>
+      <li><code>feedback</code>: 0 to 0.95. Higher values create more repeats.</li>
+      <li><code>level</code>: 0 to 2. This sets the tap's level before Dry/Wet.</li>
+      <li>A script may create up to 16 taps and must create at least one.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Pitch behavior</h2>
+    <p><strong>Independent</strong> keeps the script's millisecond or beat
+      interval separate from the pitch shift. <strong>Tape</strong> couples
+      pitch and time: a +12 semitone shift halves the repeat interval, and a
+      -12 semitone shift doubles it.</p>
+    <p>Beat-based taps use either DAW tempo or the Internal BPM control. Changing
+      tempo affects beat-based taps only; millisecond taps stay fixed.</p>
+    <p>The pitch shifter uses overlapping 100 ms grains. Strong shifts can add
+      audible grain texture or soften transients; this is a lightweight first
+      version rather than a phase-vocoder shifter.</p>
+  </section>
+
+  <section>
+    <h2>Example: pitch steps</h2>
+    <pre><code>import math
+import delay
+
+# Independent mode keeps each beat spacing fixed.
+for step in range(4):
+    pitch = math.sin(step * math.pi / 2) * 12
+    delay.tap_beats(0.5 * (step + 1), pitch, 0.22, 0.65)</code></pre>
+  </section>
+
+  <section>
+    <h2>Example: millisecond taps</h2>
+    <pre><code>import delay
+
+delay.tap_ms(180, 0, 0.35, 0.7)
+delay.tap_ms(360, 7, 0.22, 0.55)
+delay.tap_ms(540, 12, 0.12, 0.4)</code></pre>
+  </section>
+
+  <section>
+    <h2>Python support and limits</h2>
+    <p>The embedded PikaPython runtime supports the Python subset used for
+      arithmetic, variables, loops, conditionals, and the supported
+      <code>math</code> functions. The effect exposes only <code>delay</code>
+      and <code>math</code> imports. File access and other arbitrary modules are
+      not available. Scripts are limited to 64 KiB and 250,000 execution
+      instructions when prepared.</p>
+    <p>Source and build instructions are included in the project folder.
+      Manufacturer: Dexter U.S.</p>
+  </section>
+</main>
+</body>
+</html>
