@@ -10,6 +10,11 @@
 
 namespace PikaMidi {
 
+enum class MusicScriptProfile : std::uint8_t {
+  PyLogoGroove,
+  DelayTaps,
+};
+
 struct MidiPlan {
   struct ClockEvent {
     double position = 0.0;
@@ -38,7 +43,9 @@ struct ScriptResult {
 class PreparedMusicScript final {
  public:
   explicit PreparedMusicScript(std::string_view source,
-                               double initial_tempo = 120.0);
+                               double initial_tempo = 120.0,
+                               MusicScriptProfile profile =
+                                   MusicScriptProfile::PyLogoGroove);
   ~PreparedMusicScript();
 
   PreparedMusicScript(const PreparedMusicScript&) = delete;
@@ -56,7 +63,9 @@ class PreparedMusicScript final {
 };
 
 ScriptResult compileMusicScript(std::string_view source,
-                                double initial_tempo = 120.0);
+                                double initial_tempo = 120.0,
+                                MusicScriptProfile profile =
+                                    MusicScriptProfile::PyLogoGroove);
 std::vector<std::uint8_t> encodeMidiPlan(const MidiPlan& plan);
 bool decodeMidiPlan(const void* bytes, std::size_t byte_count, MidiPlan& plan,
                     std::string& error);

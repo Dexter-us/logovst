@@ -56,7 +56,16 @@
           <td>10–4000 ms</td></tr>
         <tr><td><code>delay.tap_beats(time, semitones, feedback, level)</code></td>
           <td>Adds an echo whose interval follows the selected tempo source.</td>
-          <td>1/64–2 beats</td></tr>
+          <td>1/64–4 beats</td></tr>
+        <tr><td><code>delay.swing(percent)</code></td>
+          <td>Set swing for subsequent beat-based taps. Millisecond taps are unchanged.</td>
+          <td>50–75; 50 is straight</td></tr>
+        <tr><td><code>delay.ratchet(density)</code></td>
+          <td>Apply to the next beat tap. Adds a hit for a fractional density; the dry input counts as the first hit.</td>
+          <td>1–16</td></tr>
+        <tr><td><code>delay.ratchet_spacing(density)</code></td>
+          <td>Apply to the next beat tap. Keeps the lower whole hit count and leaves the remaining interval silent.</td>
+          <td>1–16</td></tr>
       </tbody>
     </table>
     <ul>
@@ -64,7 +73,57 @@
       <li><code>feedback</code>: 0 to 0.95. Higher values create more repeats.</li>
       <li><code>level</code>: 0 to 2. This sets the tap's level before Dry/Wet.</li>
       <li>A script may create up to 16 taps and must create at least one.</li>
+      <li>Ratchet commands modify only the next <code>tap_beats</code> call. Their density controls the subdivision spacing; each hit uses that call's pitch, feedback, and level.</li>
     </ul>
+    <p>For generated-note scripts, import <code>music</code> instead of
+      <code>delay</code>. Do not mix both APIs in one script.</p>
+  </section>
+
+  <section>
+    <h2>Generate taps with music notes</h2>
+    <p>In music mode, note-off events become delay taps. Tap time is the note-off
+      position in beats, so note duration, gate, rests, swing, anticipation,
+      extension, and ratchets shape the pattern. Chords create simultaneous
+      taps. MIDI note 60 is unshifted; notes 48–72 map to -12 through +12
+      semitones. MIDI velocity sets tap level from 0 to 1. Music-generated taps
+      use 0.25 feedback.</p>
+    <table>
+      <thead><tr><th>Music command</th><th>Effect on taps</th></tr></thead>
+      <tbody>
+        <tr><td><code>music.note(pitch, beats)</code></td>
+          <td>Create a tap at the generated note's end.</td></tr>
+        <tr><td><code>music.chord([pitches], beats)</code></td>
+          <td>Create one simultaneous tap per chord pitch.</td></tr>
+        <tr><td><code>music.rest(beats)</code></td>
+          <td>Move the timeline without creating a tap.</td></tr>
+        <tr><td><code>music.velocity(value)</code></td>
+          <td>Set the level for following notes.</td></tr>
+        <tr><td><code>music.gate(proportion)</code></td>
+          <td>Set note-off time, which determines the tap position.</td></tr>
+        <tr><td><code>music.swing(percent)</code>,
+          <code>music.ratchet(density)</code>,
+          <code>music.ratchet_spacing(density)</code></td>
+          <td>Apply the same swing and ratchet timing used by PyLogo Groove.</td></tr>
+        <tr><td><code>music.wait(ticks)</code>,
+          <code>music.steal(beats)</code>,
+          <code>music.extend(beats)</code>,
+          <code>music.anticipate(beats)</code></td>
+          <td>Move or reshape the note timeline; WAIT follows beat timing in this effect.</td></tr>
+      </tbody>
+    </table>
+    <p>Use the plugin's Tempo Source and Internal BPM controls for timing.
+      <code>music.tempo</code>, MIDI channel, MIDI output, pitch bend, and
+      program/control-change commands are not exposed in music mode.</p>
+    <pre><code>import music
+
+music.velocity(96)
+music.gate(0.8)
+music.swing(58)
+music.ratchet(4.1)
+music.note(60, 1.0)
+music.rest(0.25)
+music.note(67, 0.5)
+music.chord([60, 64, 67], 0.5)</code></pre>
   </section>
 
   <section>
@@ -81,7 +140,7 @@
   </section>
 
   <section>
-    <h2>Example: pitch steps</h2>
+    <h2>Example: direct pitch steps</h2>
     <pre><code>import math
 import delay
 
@@ -89,6 +148,64 @@ import delay
 for step in range(4):
     pitch = math.sin(step * math.pi / 2) * 12
     delay.tap_beats(0.5 * (step + 1), pitch, 0.22, 0.65)</code></pre>
+  </section>
+
+  <section>
+    <h2>Variables, timing, and loops</h2>
+    <p>Use variables and arithmetic to set note pitches, durations, and gaps.
+      A note creates a tap at its note-off position. At 120 BPM, this first
+      example places taps at about 250 ms and 625 ms.</p>
+    <pre><code>import music
+
+root = 60
+step = 0.5
+gap = 0.25
+
+music.gate(1.0)
+music.note(root, step)
+music.rest(gap)
+music.note(root + 7, step)</code></pre>
+    <p>This loop makes four taps, with pitches rising by three semitones each
+      time and a quarter-beat rest between notes.</p>
+    <pre><code>import music
+
+music.velocity(96)
+music.gate(0.8)
+
+for step in range(4):
+    pitch = 60 + step * 3
+    music.note(pitch, 0.5)
+    music.rest(0.25)</code></pre>
+  </section>
+
+  <section>
+    <h2>Randomized patterns</h2>
+    <p>The bundled <code>random</code> module is available in both script
+      profiles. It supports <code>seed</code>, <code>random</code>,
+      <code>randint</code>, <code>randrange</code>, and <code>uniform</code>.
+      Scripts run when you press Prepare, so seeded random choices stay fixed
+      in the prepared tap plan until you prepare again.</p>
+    <pre><code>import random
+import music
+
+random.seed(42)
+music.gate(0.8)
+
+for step in range(4):
+    pitch = 60 + random.randint(0, 12)
+    music.note(pitch, 0.5)
+    music.rest(0.25)</code></pre>
+  </section>
+
+  <section>
+    <h2>Fractional semitone shifts</h2>
+    <p>The direct <code>delay</code> API accepts fractional semitone values.
+      This example shifts by half a semitone. Use the <code>delay</code> profile
+      for this example; do not combine it with <code>music</code> in one
+      script.</p>
+    <pre><code>import delay
+
+delay.tap_beats(0.5, 0.5, 0.25, 0.7)</code></pre>
   </section>
 
   <section>
@@ -101,15 +218,44 @@ delay.tap_ms(540, 12, 0.12, 0.4)</code></pre>
   </section>
 
   <section>
+    <h2>Example: swing and ratchet echoes</h2>
+    <pre><code>import delay
+
+delay.swing(58)
+
+# Four delayed hits; the incoming dry sound is hit one.
+delay.ratchet(4.1)
+delay.tap_beats(1.0, 7, 0.18, 0.6)
+
+# Three delayed hits with the same 4.1 subdivision, then silence.
+delay.ratchet_spacing(4.1)
+delay.tap_beats(1.0, -5, 0.12, 0.45)
+
+# An ordinary swung echo.
+delay.tap_beats(1.5, 12, 0.08, 0.35)</code></pre>
+    <p>Swing uses the same eighth-note timing map as
+      <code>music.swing(percent)</code> in PyLogo Groove. Ratchet subdivisions
+      must be at least 1/64 beat apart.</p>
+  </section>
+
+  <section>
     <h2>Python support and limits</h2>
     <p>The embedded PikaPython runtime supports the Python subset used for
       arithmetic, variables, loops, conditionals, and the supported
-      <code>math</code> functions. The effect exposes only <code>delay</code>
-      and <code>math</code> imports. File access and other arbitrary modules are
-      not available. Scripts are limited to 64 KiB and 250,000 execution
-      instructions when prepared.</p>
+      <code>math</code> functions. Choose one bounded script profile:
+      <code>delay</code> or <code>music</code>, with <code>math</code> and
+      <code>random</code> available in either profile. Do not mix both profiles
+      in one script. File access and arbitrary module imports are not available.
+      Scripts are limited to 64 KiB and 250,000 execution instructions when
+      prepared.</p>
     <p>Source and build instructions are included in the project folder.
       Manufacturer: Dexter U.S.</p>
+  </section>
+
+  <section id="about-dexter-us">
+    <h2>About Dexter U.S.</h2>
+    <p>Dexter U.S. creates music and software, including PyShift Delay. Dexter
+      U.S. music and websites are available on 150 platforms worldwide.</p>
   </section>
 </main>
 </body>

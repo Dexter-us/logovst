@@ -8,6 +8,7 @@
 #include "public.sdk/source/vst/vstparameters.h"
 #include "vstgui/plugin-bindings/vst3editor.h"
 
+#include <algorithm>
 #include <cstring>
 
 namespace PyShiftDelay {
@@ -71,7 +72,10 @@ VSTGUI::CView* Controller::createCustomView(
 
 Steinberg::tresult Controller::compileAndSend(std::string_view source,
                                               std::string& status) {
-  const auto result = compileScript(source);
+  const double internal_tempo =
+      30.0 + std::clamp(getParamNormalized(kInternalTempoId), 0.0, 1.0) *
+                 (300.0 - 30.0);
+  const auto result = compileScript(source, internal_tempo);
   if (!result.succeeded()) {
     status = result.error.empty() ? "The script did not define any delay taps."
                                   : result.error;

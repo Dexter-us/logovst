@@ -9,7 +9,7 @@ namespace PyShiftDelay {
 
 constexpr std::size_t kMaximumDelayTaps = 16;
 constexpr double kMaximumTapMilliseconds = 4000.0;
-constexpr double kMaximumTapBeats = 2.0;
+constexpr double kMaximumTapBeats = 4.0;
 constexpr double kMaximumPitchSemitones = 12.0;
 
 enum class TimeUnit : std::uint8_t {
@@ -42,6 +42,7 @@ struct ScriptCompileResult {
   bool succeeded() const noexcept { return error.empty() && plan.tap_count > 0; }
 };
 
-ScriptCompileResult compileScript(std::string_view source);
+ScriptCompileResult compileScript(std::string_view source,
+                                  double initial_tempo = 120.0);
 
 }  // namespace PyShiftDelay

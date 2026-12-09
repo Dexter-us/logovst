@@ -8,7 +8,7 @@ target_include_directories(pika_pitch_delay_runtime
   PUBLIC source
 )
 target_link_libraries(pika_pitch_delay_runtime
-  PUBLIC pika_midi_runtime
+  PUBLIC pika_music_runtime
 )
 target_compile_features(pika_pitch_delay_runtime PUBLIC cxx_std_17)
 set_target_properties(pika_pitch_delay_runtime PROPERTIES
@@ -22,7 +22,8 @@ if(LOGO_MIDI_BUILD_TESTS)
   target_link_libraries(pika_pitch_delay_tests PRIVATE pika_pitch_delay_runtime)
   target_compile_features(pika_pitch_delay_tests PRIVATE cxx_std_17)
   target_compile_definitions(pika_pitch_delay_tests PRIVATE
-    PYSHIFT_DELAY_EXAMPLE_PATH="${CMAKE_CURRENT_SOURCE_DIR}/examples/pitch_steps.py"
+    PYSHIFT_DELAY_EXAMPLE_PATH="${CMAKE_CURRENT_SOURCE_DIR}/examples/swing_ratchet.py"
+    PYSHIFT_DELAY_MUSIC_EXAMPLE_PATH="${CMAKE_CURRENT_SOURCE_DIR}/examples/music_taps.py"
   )
   add_test(NAME pika_pitch_delay_tests COMMAND pika_pitch_delay_tests)
 endif()

@@ -4,7 +4,10 @@
 #include <array>
 #include <cmath>
 #include <cstdlib>
+#include <fstream>
 #include <iostream>
+#include <iterator>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -85,6 +88,182 @@ void testPythonMathAndLoopsCompile() {
   require(result.succeeded(), result.error);
   require(result.plan.tap_count == 4,
           "Python loops and math should produce four delay taps");
+}
+
+void testPythonRandomModuleCompilesAndSeedsRepeatably() {
+  constexpr std::string_view source =
+      "import random\n"
+      "import delay\n"
+      "random.seed(7)\n"
+      "for step in range(4):\n"
+      "    pitch = random.uniform(-0.5, 0.5)\n"
+      "    interval = 0.5 + random.random() * 0.25\n"
+      "    delay.tap_beats(interval, pitch, 0.2, 0.6)\n";
+  const auto first = PyShiftDelay::compileScript(source);
+  const auto second = PyShiftDelay::compileScript(source);
+  require(first.succeeded(), first.error);
+  require(second.succeeded(), second.error);
+  require(first.plan.tap_count == 4 && second.plan.tap_count == 4,
+          "seeded random loops should generate four delay taps");
+  for (std::size_t index = 0; index < first.plan.tap_count; ++index) {
+    require(first.plan.taps[index].time == second.plan.taps[index].time &&
+                first.plan.taps[index].semitones ==
+                    second.plan.taps[index].semitones,
+            "the same random seed should create the same prepared tap plan");
+  }
+}
+
+void testSwingAndRatchetCommands() {
+  const auto result = PyShiftDelay::compileScript(
+      "import delay\n"
+      "delay.swing(58)\n"
+      "delay.ratchet(4.1)\n"
+      "delay.tap_beats(1.0, 7, 0.18, 0.6)\n"
+      "delay.ratchet_spacing(4.1)\n"
+      "delay.tap_beats(1.0, -5, 0.12, 0.45)\n"
+      "delay.tap_beats(1.5, 12, 0.08, 0.35)\n");
+  require(result.succeeded(), result.error);
+  require(result.plan.tap_count == 8,
+          "4.1 ratchet, spacing-only, and ordinary tap should create 8 echoes");
+  require(std::abs(result.plan.taps[0].time - (1.0 / 4.1) * 1.16) < 1e-9,
+          "swing should use the same eighth-note map as PyLogo Groove");
+  require(std::abs(result.plan.taps[4].time - result.plan.taps[0].time) <
+              1e-9,
+          "spacing-only ratchet should preserve fractional subdivision timing");
+  require(std::abs(result.plan.taps[7].time - 1.58) < 1e-9,
+          "ordinary beat taps should also receive swing timing");
+
+  const auto ratchet_milliseconds = PyShiftDelay::compileScript(
+      "import delay\n"
+      "delay.ratchet(4)\n"
+      "delay.tap_ms(250, 0, 0.2, 0.5)\n");
+  require(!ratchet_milliseconds.succeeded(),
+          "ratchet must apply only to beat-based taps");
+
+  const auto too_short = PyShiftDelay::compileScript(
+      "import delay\n"
+      "delay.ratchet(16)\n"
+      "delay.tap_beats(1.0 / 64, 0, 0.2, 0.5)\n");
+  require(!too_short.succeeded(),
+          "ratchet subdivisions shorter than 1/64 beat should be rejected");
+}
+
+void testSwingRatchetExampleCompiles() {
+  std::ifstream input(PYSHIFT_DELAY_EXAMPLE_PATH);
+  require(input.good(), "the swing/ratchet example should be present");
+  const std::string source((std::istreambuf_iterator<char>(input)),
+                           std::istreambuf_iterator<char>());
+  const auto result = PyShiftDelay::compileScript(source);
+  require(result.succeeded(), result.error);
+  require(result.plan.tap_count == 8,
+          "the swing/ratchet example should compile to eight echo taps");
+}
+
+void testMusicCommandsCreateBeatTaps() {
+  const auto result = PyShiftDelay::compileScript(
+      "import music\n"
+      "music.velocity(100)\n"
+      "music.gate(0.5)\n"
+      "music.note(60, 0.5)\n"
+      "music.rest(0.25)\n"
+      "music.velocity(64)\n"
+      "music.note(72, 0.5)\n"
+      "music.chord([60, 64, 67], 0.5)\n");
+  require(result.succeeded(), result.error);
+  require(result.plan.tap_count == 5,
+          "notes and chord pitches should generate five taps");
+  require(std::abs(result.plan.taps[0].time - 0.25) < 1e-9,
+          "the first tap should occur at the note end");
+  require(std::abs(result.plan.taps[1].time - 1.0) < 1e-9,
+          "a rest should move later tap times forward");
+  require(result.plan.taps[2].time == result.plan.taps[3].time &&
+              result.plan.taps[3].time == result.plan.taps[4].time,
+          "chord notes should create simultaneous taps");
+  require(result.plan.taps[0].semitones == 0.0 &&
+              result.plan.taps[1].semitones == 12.0 &&
+              result.plan.taps[4].semitones == 7.0,
+          "MIDI pitches should map to shifts relative to note 60");
+  require(std::abs(result.plan.taps[0].level - 100.0 / 127.0) < 1e-9 &&
+              std::abs(result.plan.taps[1].level - 64.0 / 127.0) < 1e-9,
+          "MIDI velocity should set tap level");
+  require(std::abs(result.plan.taps[0].feedback - 0.25) < 1e-9,
+          "music-generated taps should use the documented feedback default");
+}
+
+void testMusicSwingRatchetAndWaitCreateTaps() {
+  const auto ratchets = PyShiftDelay::compileScript(
+      "import music\n"
+      "music.swing(58)\n"
+      "music.ratchet(4.1)\n"
+      "music.note(60, 1.0)\n");
+  require(ratchets.succeeded(), ratchets.error);
+  require(ratchets.plan.tap_count == 5,
+          "each generated ratchet note should become a tap");
+  require(std::abs(ratchets.plan.taps.front().time -
+                   (0.8 / 4.1) * 1.16) < 1e-9,
+          "swing and ratchet timing should match the music scheduler");
+
+  const auto waited =
+      PyShiftDelay::compileScript("import music\nmusic.wait(30)\nmusic.note(60, 1)\n",
+                                  120.0);
+  require(waited.succeeded(), waited.error);
+  require(std::abs(waited.plan.taps[0].time - 1.8) < 1e-9,
+          "WAIT should advance beat-following tap positions");
+  const auto slower_wait =
+      PyShiftDelay::compileScript("import music\nmusic.wait(30)\nmusic.note(60, 1)\n",
+                                  60.0);
+  require(slower_wait.succeeded(), slower_wait.error);
+  require(std::abs(slower_wait.plan.taps[0].time - 1.3) < 1e-9,
+          "WAIT beat conversion should use the selected internal tempo");
+}
+
+void testMusicTapProfileSupportsSeededRandomAndRejectsOtherModules() {
+  constexpr std::string_view randomized_source =
+      "import random\n"
+      "import music\n"
+      "random.seed(42)\n"
+      "for step in range(4):\n"
+      "    pitch = 60 + random.randint(0, 12)\n"
+      "    music.note(pitch, 0.5)\n"
+      "    music.rest(0.25)\n";
+  const auto randomized = PyShiftDelay::compileScript(randomized_source);
+  const auto repeated = PyShiftDelay::compileScript(randomized_source);
+  require(randomized.succeeded(), randomized.error);
+  require(repeated.succeeded(), repeated.error);
+  require(randomized.plan.tap_count == 4,
+          "seeded random music should create four taps");
+  for (std::size_t index = 0; index < randomized.plan.tap_count; ++index) {
+    require(randomized.plan.taps[index].semitones ==
+                    repeated.plan.taps[index].semitones &&
+                randomized.plan.taps[index].time == repeated.plan.taps[index].time,
+            "music random values should repeat when the seed is unchanged");
+  }
+
+  const auto operating_system = PyShiftDelay::compileScript(
+      "import music\nimport os\nmusic.note(60, 1)\n");
+  require(!operating_system.succeeded(),
+          "the music tap profile must not expose arbitrary modules");
+
+  const auto midi_output = PyShiftDelay::compileScript(
+      "import music\nmusic.pitch_bend(8192)\nmusic.note(60, 1)\n");
+  require(!midi_output.succeeded(),
+          "the audio effect must reject MIDI-output-only commands");
+
+  const auto file_access = PyShiftDelay::compileScript(
+      "import music\nopen('notes.txt', 'w')\nmusic.note(60, 1)\n");
+  require(!file_access.succeeded(),
+          "the music tap profile must not expose file access");
+}
+
+void testMusicTapExampleCompiles() {
+  std::ifstream input(PYSHIFT_DELAY_MUSIC_EXAMPLE_PATH);
+  require(input.good(), "the note-driven music example should be present");
+  const std::string source((std::istreambuf_iterator<char>(input)),
+                           std::istreambuf_iterator<char>());
+  const auto result = PyShiftDelay::compileScript(source);
+  require(result.succeeded(), result.error);
+  require(result.plan.tap_count == 9,
+          "the note-driven example should compile to nine echo taps");
 }
 
 void testIndependentAndTapeTiming() {
@@ -206,6 +385,13 @@ int main() {
   testPythonDelayCommandsCompile();
   testPythonLimitsAndErrors();
   testPythonMathAndLoopsCompile();
+  testPythonRandomModuleCompilesAndSeedsRepeatably();
+  testSwingAndRatchetCommands();
+  testSwingRatchetExampleCompiles();
+  testMusicCommandsCreateBeatTaps();
+  testMusicSwingRatchetAndWaitCreateTaps();
+  testMusicTapProfileSupportsSeededRandomAndRejectsOtherModules();
+  testMusicTapExampleCompiles();
   testIndependentAndTapeTiming();
   testBeatTimingUsesSelectedTempo();
   testVstValidationSampleRates();

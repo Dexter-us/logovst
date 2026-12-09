@@ -99,6 +99,10 @@ PikaStatus loadScript(void* opaque, const char* module_name,
     *length = text->size();
     return PIKA_STATUS_OK;
   }
+  if (std::strcmp(module_name, "math") != 0 &&
+      std::strcmp(module_name, "random") != 0) {
+    return PIKA_STATUS_MODULE_NOT_FOUND;
+  }
   for (std::size_t index = 0; index < pika_python_frozen_module_count;
        ++index) {
     const auto& module = pika_python_frozen_modules[index];
@@ -167,6 +171,19 @@ void checkEventLimit(MusicContext& context) {
   if (context.engine.events().size() > kMaximumMidiEvents) {
     throw std::length_error("Script generated more than 8,192 MIDI events.");
   }
+}
+
+bool isDelayTapMusicFunction(const char* name) {
+  static constexpr std::array<const char*, 12> kAllowedFunctions{
+      "velocity",       "gate",       "note",      "chord",
+      "rest",            "wait",       "steal",     "extend",
+      "anticipate",      "ratchet",    "ratchet_spacing",
+      "swing"};
+  return name != nullptr &&
+         std::any_of(kAllowedFunctions.begin(), kAllowedFunctions.end(),
+                     [name](const char* allowed) {
+                       return std::strcmp(name, allowed) == 0;
+                     });
 }
 
 void sortClockEvents(std::vector<MidiPlan::ClockEvent>& events) {
@@ -450,8 +467,12 @@ std::string compileError(PikaStatus status, const PikaDiagnostic& diagnostic) {
 }  // namespace
 
 struct PreparedMusicScript::Impl {
-  explicit Impl(std::string_view input, double tempo)
-      : source(input), source_view(source), initial_tempo(tempo) {
+  explicit Impl(std::string_view input, double tempo,
+                MusicScriptProfile script_profile)
+      : source(input),
+        source_view(source),
+        initial_tempo(tempo),
+        profile(script_profile) {
     prepare();
   }
 
@@ -480,6 +501,18 @@ struct PreparedMusicScript::Impl {
     math_module = *pika_binding_module__math();
     random_module = *pika_binding_module__random();
     music_module = *pika_binding_module_music();
+    if (profile == MusicScriptProfile::DelayTaps) {
+      std::uint16_t allowed_count = 0;
+      for (std::uint16_t index = 0; index < music_module.function_count;
+           ++index) {
+        const auto& function = music_module.functions[index];
+        if (isDelayTapMusicFunction(function.name)) {
+          delay_tap_music_functions[allowed_count++] = function;
+        }
+      }
+      music_module.functions = delay_tap_music_functions.data();
+      music_module.function_count = allowed_count;
+    }
     music_module.context = &music_context;
     modules = {&math_module, &music_module, &random_module};
 
@@ -631,11 +664,13 @@ struct PreparedMusicScript::Impl {
   std::string source;
   std::string_view source_view;
   double initial_tempo = 120.0;
+  MusicScriptProfile profile = MusicScriptProfile::PyLogoGroove;
   MusicContext music_context;
   PikaBindingModule math_module{};
   PikaBindingModule music_module{};
   PikaBindingModule random_module{};
   std::array<const PikaBindingModule*, 3> modules{};
+  std::array<PikaBindingCallable, 12> delay_tap_music_functions{};
   PikaBindingRegistry registry{};
   PikaCompiledModule* compiled = nullptr;
   PikaProgramRequirements requirements{};
@@ -650,8 +685,9 @@ struct PreparedMusicScript::Impl {
 };
 
 PreparedMusicScript::PreparedMusicScript(std::string_view source,
-                                         double initial_tempo)
-    : impl_(std::make_unique<Impl>(source, initial_tempo)) {}
+                                         double initial_tempo,
+                                         MusicScriptProfile profile)
+    : impl_(std::make_unique<Impl>(source, initial_tempo, profile)) {}
 
 PreparedMusicScript::~PreparedMusicScript() = default;
 PreparedMusicScript::PreparedMusicScript(PreparedMusicScript&&) noexcept =
@@ -677,8 +713,9 @@ ScriptResult PreparedMusicScript::run() {
   return impl_->execute();
 }
 
-ScriptResult compileMusicScript(std::string_view source, double initial_tempo) {
-  PreparedMusicScript prepared(source, initial_tempo);
+ScriptResult compileMusicScript(std::string_view source, double initial_tempo,
+                                MusicScriptProfile profile) {
+  PreparedMusicScript prepared(source, initial_tempo, profile);
   if (!prepared.is_valid()) {
     ScriptResult output;
     output.error = prepared.error();

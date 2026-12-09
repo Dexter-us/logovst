@@ -1,15 +1,21 @@
 #include "pitch_delay_plan.hpp"
 
 #include "_math_binding.h"
+#include "_random_binding.h"
 #include "pika_binding.h"
 #include "pika_frontend.h"
 #include "pika_kernel.h"
+#include "pika_music_runtime.hpp"
+extern "C" {
+#include "pikapython_modules.h"
+}
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <deque>
 #include <iterator>
 #include <memory>
 #include <new>
@@ -23,6 +29,10 @@ namespace {
 
 constexpr std::size_t kMaximumSourceBytes = 64 * 1024;
 constexpr std::uint64_t kInstructionLimit = 250000;
+constexpr double kMinimumSwingPercent = 50.0;
+constexpr double kMaximumSwingPercent = 75.0;
+constexpr double kMaximumRatchetDensity = 16.0;
+constexpr double kMusicTapFeedback = 0.25;
 constexpr std::uint32_t kFrameStorageLimit = 1024 * 1024;
 constexpr std::uint32_t kObjectArenaLimit = 2 * 1024 * 1024;
 constexpr std::uint32_t kValueCountLimit = 4096;
@@ -61,13 +71,36 @@ enum class ScriptFailure : std::uint8_t {
   InvalidPitch,
   InvalidFeedback,
   InvalidLevel,
+  InvalidSwing,
+  InvalidRatchet,
+  RatchetRequiresBeatTap,
+  RatchetSubdivisionTooShort,
   TooManyTaps,
+};
+
+enum class RatchetMode : std::uint8_t {
+  AddFractionalHit,
+  SpacingOnly,
 };
 
 struct ScriptContext {
   DelayPlan* plan = nullptr;
   ScriptFailure failure = ScriptFailure::None;
+  double swing_percent = 50.0;
+  double ratchet_density = 1.0;
+  RatchetMode ratchet_mode = RatchetMode::AddFractionalHit;
+  bool ratchet_pending = false;
 };
+
+double applySwing(double beat, double first_eighth_ratio) {
+  const double whole_beats = std::floor(beat);
+  const double eighth_position = beat - whole_beats;
+  if (eighth_position <= 0.5) {
+    return whole_beats + eighth_position * first_eighth_ratio * 2.0;
+  }
+  return whole_beats + first_eighth_ratio +
+         (eighth_position - 0.5) * (1.0 - first_eighth_ratio) * 2.0;
+}
 
 PikaStatus getNumber(const PikaBindingCall* call, std::uint8_t index,
                      double* output) {
@@ -135,17 +168,49 @@ PikaStatus appendTap(const PikaBindingCall* call, PikaBindingValue* result,
     context->failure = ScriptFailure::InvalidLevel;
     return PIKA_STATUS_VALUE_ERROR;
   }
-  if (context->plan->tap_count >= kMaximumDelayTaps) {
+  if (context->ratchet_pending && time_unit != TimeUnit::Beats) {
+    context->failure = ScriptFailure::RatchetRequiresBeatTap;
+    return PIKA_STATUS_VALUE_ERROR;
+  }
+
+  const bool ratcheted = context->ratchet_pending;
+  const double density = context->ratchet_density;
+  const auto hit_count = ratcheted
+                             ? static_cast<std::size_t>(
+                                   context->ratchet_mode ==
+                                           RatchetMode::AddFractionalHit
+                                       ? std::ceil(density)
+                                       : std::floor(density))
+                             : std::size_t{1};
+  const auto delay_count = ratcheted ? hit_count - 1 : std::size_t{1};
+  if (context->plan->tap_count + delay_count > kMaximumDelayTaps) {
     context->failure = ScriptFailure::TooManyTaps;
     return PIKA_STATUS_VALUE_ERROR;
   }
 
-  auto& tap = context->plan->taps[context->plan->tap_count++];
-  tap.time = values[0];
-  tap.time_unit = time_unit;
-  tap.semitones = values[1];
-  tap.feedback = values[2];
-  tap.level = values[3];
+  const double ratchet_spacing = ratcheted ? values[0] / density : values[0];
+  const double swing_ratio = context->swing_percent / 100.0;
+  for (std::size_t hit = 0; hit < delay_count; ++hit) {
+    double tap_time = ratcheted
+                          ? static_cast<double>(hit + 1) * ratchet_spacing
+                          : values[0];
+    if (time_unit == TimeUnit::Beats) {
+      tap_time = applySwing(tap_time, swing_ratio);
+    }
+    if (tap_time < minimum_time || tap_time > maximum_time) {
+      context->failure = ratcheted
+                             ? ScriptFailure::RatchetSubdivisionTooShort
+                             : ScriptFailure::InvalidTime;
+      return PIKA_STATUS_VALUE_ERROR;
+    }
+    auto& tap = context->plan->taps[context->plan->tap_count++];
+    tap.time = tap_time;
+    tap.time_unit = time_unit;
+    tap.semitones = values[1];
+    tap.feedback = values[2];
+    tap.level = values[3];
+  }
+  context->ratchet_pending = false;
   result->kind = PIKA_BINDING_VALUE_NONE;
   return PIKA_STATUS_OK;
 }
@@ -160,16 +225,75 @@ PikaStatus addTapBeats(const PikaBindingCall* call,
   return appendTap(call, result, TimeUnit::Beats);
 }
 
+PikaStatus setSwing(const PikaBindingCall* call, PikaBindingValue* result) {
+  if (call == nullptr || result == nullptr || call->argument_count != 1 ||
+      call->module_context == nullptr) {
+    return PIKA_STATUS_INVALID_ARGUMENT;
+  }
+  auto* context = static_cast<ScriptContext*>(call->module_context);
+  double percent = 0.0;
+  const auto status = getNumber(call, 0, &percent);
+  if (status != PIKA_STATUS_OK) {
+    context->failure = ScriptFailure::InvalidNumber;
+    return status;
+  }
+  if (percent < kMinimumSwingPercent || percent > kMaximumSwingPercent) {
+    context->failure = ScriptFailure::InvalidSwing;
+    return PIKA_STATUS_VALUE_ERROR;
+  }
+  context->swing_percent = percent;
+  result->kind = PIKA_BINDING_VALUE_NONE;
+  return PIKA_STATUS_OK;
+}
+
+PikaStatus setRatchet(const PikaBindingCall* call, PikaBindingValue* result,
+                     RatchetMode mode) {
+  if (call == nullptr || result == nullptr || call->argument_count != 1 ||
+      call->module_context == nullptr) {
+    return PIKA_STATUS_INVALID_ARGUMENT;
+  }
+  auto* context = static_cast<ScriptContext*>(call->module_context);
+  double density = 0.0;
+  const auto status = getNumber(call, 0, &density);
+  if (status != PIKA_STATUS_OK) {
+    context->failure = ScriptFailure::InvalidNumber;
+    return status;
+  }
+  if (density < 1.0 || density > kMaximumRatchetDensity) {
+    context->failure = ScriptFailure::InvalidRatchet;
+    return PIKA_STATUS_VALUE_ERROR;
+  }
+  context->ratchet_density = density;
+  context->ratchet_mode = mode;
+  context->ratchet_pending = true;
+  result->kind = PIKA_BINDING_VALUE_NONE;
+  return PIKA_STATUS_OK;
+}
+
+PikaStatus addRatchet(const PikaBindingCall* call, PikaBindingValue* result) {
+  return setRatchet(call, result, RatchetMode::AddFractionalHit);
+}
+
+PikaStatus addRatchetSpacing(const PikaBindingCall* call,
+                             PikaBindingValue* result) {
+  return setRatchet(call, result, RatchetMode::SpacingOnly);
+}
+
 const PikaBindingValueKind kTapArgumentKinds[] = {
     PIKA_BINDING_VALUE_ANY,
     PIKA_BINDING_VALUE_ANY,
     PIKA_BINDING_VALUE_ANY,
     PIKA_BINDING_VALUE_ANY,
 };
+const PikaBindingValueKind kSingleArgumentKinds[] = {
+    PIKA_BINDING_VALUE_ANY,
+};
 const char* const kMillisecondsArgumentNames[] = {
     "milliseconds", "semitones", "feedback", "level"};
 const char* const kBeatsArgumentNames[] = {
     "beats", "semitones", "feedback", "level"};
+const char* const kSwingArgumentNames[] = {"percent"};
+const char* const kRatchetArgumentNames[] = {"density"};
 const PikaBindingCallable kDelayFunctions[] = {
     {sizeof(PikaBindingCallable),
      "tap_ms",
@@ -194,6 +318,42 @@ const PikaBindingCallable kDelayFunctions[] = {
      nullptr,
      4,
      UINT16_MAX,
+      0},
+    {sizeof(PikaBindingCallable),
+     "swing",
+     PIKA_BINDING_CALL_FUNCTION,
+     kSingleArgumentKinds,
+     1,
+     PIKA_BINDING_VALUE_NONE,
+     setSwing,
+     kSwingArgumentNames,
+     nullptr,
+     1,
+     UINT16_MAX,
+     0},
+    {sizeof(PikaBindingCallable),
+     "ratchet",
+     PIKA_BINDING_CALL_FUNCTION,
+     kSingleArgumentKinds,
+     1,
+     PIKA_BINDING_VALUE_NONE,
+     addRatchet,
+     kRatchetArgumentNames,
+     nullptr,
+     1,
+     UINT16_MAX,
+     0},
+    {sizeof(PikaBindingCallable),
+     "ratchet_spacing",
+     PIKA_BINDING_CALL_FUNCTION,
+     kSingleArgumentKinds,
+     1,
+     PIKA_BINDING_VALUE_NONE,
+     addRatchetSpacing,
+     kRatchetArgumentNames,
+     nullptr,
+     1,
+     UINT16_MAX,
      0},
 };
 
@@ -213,6 +373,19 @@ PikaStatus loadScript(void* opaque, const char* module_name,
     *source = kMathModuleSource;
     *length = sizeof(kMathModuleSource) - 1;
     return PIKA_STATUS_OK;
+  }
+  if (std::strcmp(module_name, "random") == 0) {
+    for (std::size_t index = 0; index < pika_python_frozen_module_count;
+         ++index) {
+      const auto& module = pika_python_frozen_modules[index];
+      if (module.name != nullptr &&
+          std::strcmp(module.name, "random") == 0 &&
+          module.format == PIKA_FROZEN_MODULE_SOURCE) {
+        *source = reinterpret_cast<const char*>(module.data);
+        *length = module.size;
+        return PIKA_STATUS_OK;
+      }
+    }
   }
   return PIKA_STATUS_MODULE_NOT_FOUND;
 }
@@ -239,13 +412,21 @@ const char* failureMessage(ScriptFailure failure) noexcept {
     case ScriptFailure::InvalidNumber:
       return "Delay arguments must be finite numbers.";
     case ScriptFailure::InvalidTime:
-      return "Delay time must be 10–4000 ms or 1/64–2 beats.";
+      return "Delay time must be 10–4000 ms or 1/64–4 beats.";
     case ScriptFailure::InvalidPitch:
       return "Pitch shift must be between -12 and +12 semitones.";
     case ScriptFailure::InvalidFeedback:
       return "Feedback must be between 0 and 0.95.";
     case ScriptFailure::InvalidLevel:
       return "Tap level must be between 0 and 2.";
+    case ScriptFailure::InvalidSwing:
+      return "Swing must be between 50 and 75 percent.";
+    case ScriptFailure::InvalidRatchet:
+      return "Ratchet density must be between 1 and 16.";
+    case ScriptFailure::RatchetRequiresBeatTap:
+      return "Ratchet commands must be followed by delay.tap_beats().";
+    case ScriptFailure::RatchetSubdivisionTooShort:
+      return "A ratchet subdivision must be at least 1/64 beat.";
     case ScriptFailure::TooManyTaps:
       return "A script can define at most 16 delay taps.";
     case ScriptFailure::None:
@@ -266,6 +447,7 @@ ScriptCompileResult runScript(std::string_view source) {
   }
 
   PikaBindingModule math_module = *pika_binding_module__math();
+  PikaBindingModule random_module = *pika_binding_module__random();
   ScriptContext context{&output.plan, ScriptFailure::None};
   PikaBindingModule delay_module{
       PIKA_BINDING_SCHEMA_VERSION,
@@ -278,14 +460,17 @@ ScriptCompileResult runScript(std::string_view source) {
       &context,
       nullptr,
       0};
-  std::array<const PikaBindingModule*, 2> module_pointers{
-      &math_module, &delay_module};
+  std::array<const PikaBindingModule*, 3> module_pointers{
+      &math_module, &random_module, &delay_module};
   PikaBindingRegistry registry{};
   auto status = pika_binding_registry_initialize(
       &registry, module_pointers.data(),
       static_cast<std::uint16_t>(module_pointers.size()));
   if (status == PIKA_STATUS_OK) {
     status = pika_binding_registry_register(&registry, &math_module);
+  }
+  if (status == PIKA_STATUS_OK) {
+    status = pika_binding_registry_register(&registry, &random_module);
   }
   if (status == PIKA_STATUS_OK) {
     status = pika_binding_registry_register(&registry, &delay_module);
@@ -406,10 +591,135 @@ ScriptCompileResult runScript(std::string_view source) {
   return output;
 }
 
+bool importsMusic(std::string_view source) {
+  std::size_t line_start = 0;
+  while (line_start <= source.size()) {
+    const auto line_end = source.find('\n', line_start);
+    auto line = source.substr(
+        line_start, line_end == std::string_view::npos
+                        ? source.size() - line_start
+                        : line_end - line_start);
+    while (!line.empty() && (line.front() == ' ' || line.front() == '\t')) {
+      line.remove_prefix(1);
+    }
+    if (!line.empty() && line.front() != '#') {
+      constexpr std::string_view kImportMusic = "import music";
+      constexpr std::string_view kFromMusic = "from music import";
+      const bool direct_import =
+          line.size() >= kImportMusic.size() &&
+          line.substr(0, kImportMusic.size()) == kImportMusic &&
+          (line.size() == kImportMusic.size() ||
+           line[kImportMusic.size()] == ',' ||
+           line[kImportMusic.size()] == ' ' ||
+           line[kImportMusic.size()] == '\t' ||
+           line[kImportMusic.size()] == '#');
+      const bool from_import =
+          line.size() >= kFromMusic.size() &&
+          line.substr(0, kFromMusic.size()) == kFromMusic &&
+          (line.size() == kFromMusic.size() ||
+           line[kFromMusic.size()] == ' ' ||
+           line[kFromMusic.size()] == '\t');
+      if (direct_import || from_import) {
+        return true;
+      }
+    }
+    if (line_end == std::string_view::npos) {
+      break;
+    }
+    line_start = line_end + 1;
+  }
+  return false;
+}
+
+ScriptCompileResult compileMusicTaps(std::string_view source,
+                                     double initial_tempo) {
+  ScriptCompileResult output;
+  const auto music_result = PikaMidi::compileMusicScript(
+      source, initial_tempo, PikaMidi::MusicScriptProfile::DelayTaps);
+  if (!music_result.succeeded) {
+    output.error = music_result.error.empty()
+                       ? "The music script could not be prepared."
+                       : music_result.error;
+    return output;
+  }
+
+  struct ActiveNote {
+    int pitch = 60;
+    int velocity = 96;
+  };
+  std::vector<std::deque<ActiveNote>> active_notes(16 * 128);
+  for (const auto& event : music_result.plan.events) {
+    const auto message = event.status & 0xf0;
+    const auto channel = event.status & 0x0f;
+    const auto pitch = static_cast<std::size_t>(event.data1);
+    if (pitch >= 128) {
+      output.error = "A generated note pitch is outside the MIDI range.";
+      return output;
+    }
+    const auto active_index = static_cast<std::size_t>(channel) * 128 + pitch;
+    const bool note_on = message == 0x90 && event.data2 > 0;
+    const bool note_off =
+        message == 0x80 || (message == 0x90 && event.data2 == 0);
+    if (note_on) {
+      active_notes[active_index].push_back(
+          {static_cast<int>(event.data1), static_cast<int>(event.data2)});
+      continue;
+    }
+    if (!note_off) {
+      continue;
+    }
+    auto& queued_notes = active_notes[active_index];
+    if (queued_notes.empty()) {
+      output.error = "A generated note end did not match a note start.";
+      return output;
+    }
+    const auto note = queued_notes.front();
+    queued_notes.pop_front();
+    const int semitones = note.pitch - 60;
+    if (semitones < -static_cast<int>(kMaximumPitchSemitones) ||
+        semitones > static_cast<int>(kMaximumPitchSemitones)) {
+      output.error =
+          "Music pitches must be MIDI 48–72 to map into the +/-12 semitone "
+          "delay range.";
+      return output;
+    }
+    if (event.beat < 1.0 / 64.0 || event.beat > kMaximumTapBeats) {
+      output.error =
+          "Generated note ends must fall between 1/64 and 4 beats.";
+      return output;
+    }
+    if (output.plan.tap_count >= kMaximumDelayTaps) {
+      output.error = "A script can generate at most 16 delay taps.";
+      return output;
+    }
+    auto& tap = output.plan.taps[output.plan.tap_count++];
+    tap.time = event.beat;
+    tap.time_unit = TimeUnit::Beats;
+    tap.semitones = static_cast<double>(semitones);
+    tap.feedback = kMusicTapFeedback;
+    tap.level = static_cast<double>(note.velocity) / 127.0;
+  }
+
+  for (const auto& queued_notes : active_notes) {
+    if (!queued_notes.empty()) {
+      output.error = "Each generated music note must end before it becomes a tap.";
+      return output;
+    }
+  }
+  if (output.plan.tap_count == 0) {
+    output.error = "Add at least one music.note() or music.chord() call.";
+  }
+  return output;
+}
+
 }  // namespace
 
-ScriptCompileResult compileScript(std::string_view source) {
+ScriptCompileResult compileScript(std::string_view source,
+                                  double initial_tempo) {
   try {
+    if (importsMusic(source)) {
+      return compileMusicTaps(source, initial_tempo);
+    }
     return runScript(source);
   } catch (const std::bad_alloc&) {
     return {DelayPlan{}, "Not enough memory to compile the Python delay script."};

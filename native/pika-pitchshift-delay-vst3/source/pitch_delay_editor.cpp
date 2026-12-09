@@ -8,6 +8,7 @@
 #include <array>
 #include <cstring>
 #include <string>
+#include <string_view>
 
 namespace PyShiftDelay {
 namespace {
@@ -15,13 +16,20 @@ namespace {
 constexpr std::int32_t kRunButtonTag = 801;
 constexpr std::int32_t kExampleButtonTag = 802;
 constexpr const char* kStarterScript =
-    "import math\n"
-    "import delay\n"
+    "import music\n"
     "\n"
-    "# Independent keeps the beat spacing. Select Tape to couple pitch and time.\n"
-    "for step in range(4):\n"
-    "    pitch = math.sin(step * math.pi / 2) * 12\n"
-    "    delay.tap_beats(0.5 * (step + 1), pitch, 0.22, 0.65)\n";
+    "# Notes become taps when their MIDI note-off occurs.\n"
+    "# MIDI 60 is unshifted; velocity sets the tap level.\n"
+    "music.velocity(96)\n"
+    "music.gate(0.8)\n"
+    "music.swing(58)\n"
+    "\n"
+    "# Fractional ratchets create five note events, hence five taps.\n"
+    "music.ratchet(4.1)\n"
+    "music.note(60, 1.0)\n"
+    "music.rest(0.25)\n"
+    "music.note(67, 0.5)\n"
+    "music.chord([60, 64, 67], 0.5)\n";
 
 VSTGUI::CColor syntaxColor(PikaSyntaxKind kind) {
   using Kind = PikaSyntaxKind;
@@ -64,30 +72,32 @@ bool isIdentifierCharacter(char32_t value) {
          (value >= U'0' && value <= U'9') || value == U'_';
 }
 
-void addDelaySyntax(std::u32string_view text,
-                    std::vector<PikaSyntaxSpan>& spans) {
-  for (std::size_t index = 0; index + 5 <= text.size(); ++index) {
-    if (text.substr(index, 5) != U"delay" ||
+template <std::size_t CommandCount>
+void addModuleSyntax(
+    std::u32string_view text, std::u32string_view module,
+    const std::array<std::u32string_view, CommandCount>& commands,
+    std::vector<PikaSyntaxSpan>& spans) {
+  for (std::size_t index = 0; index + module.size() <= text.size(); ++index) {
+    if (text.substr(index, module.size()) != module ||
         (index > 0 && isIdentifierCharacter(text[index - 1])) ||
-        (index + 5 < text.size() &&
-         isIdentifierCharacter(text[index + 5]))) {
+        (index + module.size() < text.size() &&
+         isIdentifierCharacter(text[index + module.size()]))) {
       continue;
     }
-    spans.push_back({index, 5, PikaSyntaxKind::MusicModule});
-    if (index + 6 >= text.size() || text[index + 5] != U'.') {
+    spans.push_back({index, module.size(), PikaSyntaxKind::MusicModule});
+    const auto dot = index + module.size();
+    if (dot >= text.size() || text[dot] != U'.') {
       continue;
     }
-    const auto function_start = index + 6;
-    if (text.substr(function_start, 6) == U"tap_ms" &&
-        (function_start + 6 == text.size() ||
-         !isIdentifierCharacter(text[function_start + 6]))) {
-      spans.push_back(
-          {function_start, 6, PikaSyntaxKind::MusicFunction});
-    } else if (text.substr(function_start, 9) == U"tap_beats" &&
-               (function_start + 9 == text.size() ||
-                !isIdentifierCharacter(text[function_start + 9]))) {
-      spans.push_back(
-          {function_start, 9, PikaSyntaxKind::MusicFunction});
+    const auto function_start = dot + 1;
+    for (const auto command : commands) {
+      if (text.substr(function_start, command.size()) == command &&
+          (function_start + command.size() == text.size() ||
+           !isIdentifierCharacter(text[function_start + command.size()]))) {
+        spans.push_back(
+            {function_start, command.size(), PikaSyntaxKind::MusicFunction});
+        break;
+      }
     }
   }
   std::stable_sort(spans.begin(), spans.end(),
@@ -95,6 +105,22 @@ void addDelaySyntax(std::u32string_view text,
                       const PikaSyntaxSpan& right) {
                      return left.start < right.start;
                    });
+}
+
+void addDelaySyntax(std::u32string_view text,
+                    std::vector<PikaSyntaxSpan>& spans) {
+  constexpr std::array<std::u32string_view, 5> kCommands{
+      U"tap_ms", U"tap_beats", U"swing", U"ratchet", U"ratchet_spacing"};
+  addModuleSyntax(text, U"delay", kCommands, spans);
+}
+
+void addMusicSyntax(std::u32string_view text,
+                    std::vector<PikaSyntaxSpan>& spans) {
+  constexpr std::array<std::u32string_view, 12> kCommands{
+      U"velocity", U"gate", U"note", U"chord", U"rest", U"wait",
+      U"steal", U"extend", U"anticipate", U"ratchet",
+      U"ratchet_spacing", U"swing"};
+  addModuleSyntax(text, U"music", kCommands, spans);
 }
 
 }  // namespace
@@ -134,11 +160,11 @@ Editor::Editor(const VSTGUI::CRect& size, Controller* controller)
   help->setFontColor({173, 190, 214, 255});
   help->setFont(VSTGUI::kNormalFontSmall);
   help->setText(
-      "Python runs when you press Prepare, not in the audio callback.\n\n"
-      "delay.tap_ms(time, semitones, feedback, level)\n"
-      "delay.tap_beats(time, semitones, feedback, level)\n\n"
-      "Each script supports up to 16 taps. Pitch range: +/-12 semitones. "
-      "Feedback: 0-0.95.");
+      "Prepare compiles Python; native DSP runs during playback.\n\n"
+      "Music mode: music.note/chord/rest\n"
+      "Note ends set beat timing; pitch is relative to MIDI 60.\n"
+      "music.swing, music.ratchet, music.ratchet_spacing\n\n"
+      "Direct delay.tap_* calls remain available. See offline help.");
   addView(help);
 
   status_label_ = new VSTGUI::CMultiLineTextLabel(
@@ -180,6 +206,7 @@ void Editor::beginDraw(
   editor.readText(0, editor.getTextLength(), [this](std::u32string_view text) {
     syntax_spans_ = PikaMidi::highlight_python_script(text);
     addDelaySyntax(text, syntax_spans_);
+    addMusicSyntax(text, syntax_spans_);
   });
 }
 
