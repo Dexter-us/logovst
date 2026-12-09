@@ -1,13 +1,22 @@
 # Logo MIDI
 
-Windows x64 VST3 MIDI effect and Logo graphics editor. The plugin manufacturer
-is **Dexter U.S.**
+Logo MIDI is a Windows x64 MIDI instrument and Logo graphics editor. **PyLogo
+Groove** is a separate VST3 instrument that turns Python music scripts into
+looping MIDI for a DAW. Both products are from **Dexter U.S.**
 
 ## Help manual
 
 Read the [online Logo MIDI manual](https://dexter-us.github.io/logovst/). The
 same HTML guide is included as `help.html` in the Windows package for offline
 use, with the example scripts alongside it.
+
+## PyLogo Groove
+
+PyLogo Groove is a MIDI-only Python music instrument. Write loops with the
+`music` commands and Python math, then route its MIDI output to a DAW synth.
+See the [PyLogo Groove Python and music manual](https://dexter-us.github.io/logovst/pika-midi-vst3/help.html)
+for the command reference and examples. The guide is also included in the
+Windows package at `pika-midi-vst3/help.html`.
 
 See [native/README.md](native/README.md) for the project details and build
 instructions. The preserved FMSLogo source and its original notices are in
