@@ -93,7 +93,7 @@ Steinberg::tresult Controller::sendPlan(const DelayPlan& plan) {
     return Steinberg::kResultFalse;
   }
   message->setMessageID("PyShiftDelayPlan");
-  const auto* attributes = message->getAttributes();
+  auto* attributes = message->getAttributes();
   if (attributes == nullptr) {
     message->release();
     return Steinberg::kResultFalse;

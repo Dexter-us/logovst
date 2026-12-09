@@ -17,6 +17,9 @@ struct ITextEditor;
 
 namespace PyShiftDelay {
 
+using PikaMidi::PikaSyntaxKind;
+using PikaMidi::PikaSyntaxSpan;
+
 class Controller;
 
 class Editor final : public VSTGUI::CViewContainer,
