@@ -1,3 +1,5 @@
+project(pyshift_delay VERSION 0.1.0 LANGUAGES CXX)
+
 add_library(pika_pitch_delay_runtime STATIC
   source/pitch_delay_dsp.cpp
   source/pitch_delay_script.cpp
