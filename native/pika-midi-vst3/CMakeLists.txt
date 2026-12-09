@@ -70,6 +70,7 @@ target_compile_definitions(pika_midi_runtime PRIVATE
 
 add_library(pika_music_runtime STATIC
   source/pika_clock_scheduler.cpp
+  source/pika_editor_assistance.cpp
   source/pika_music_runtime.cpp
 )
 target_include_directories(pika_music_runtime
@@ -84,9 +85,26 @@ set_target_properties(pika_music_runtime PROPERTIES
   POSITION_INDEPENDENT_CODE ON
 )
 
+add_library(pika_audio_runtime STATIC
+  source/pika_audio_runtime.cpp
+)
+target_include_directories(pika_audio_runtime
+  PUBLIC source
+)
+target_link_libraries(pika_audio_runtime
+  PUBLIC pika_midi_runtime
+)
+target_compile_features(pika_audio_runtime PUBLIC cxx_std_17)
+set_target_properties(pika_audio_runtime PROPERTIES
+  POSITION_INDEPENDENT_CODE ON
+)
+
 if(LOGO_MIDI_BUILD_TESTS)
   add_executable(pika_midi_script_tests tests/script_tests.cpp)
-  target_link_libraries(pika_midi_script_tests PRIVATE pika_music_runtime)
+  target_link_libraries(pika_midi_script_tests PRIVATE
+    pika_music_runtime
+    pika_audio_runtime
+  )
   target_compile_features(pika_midi_script_tests PRIVATE cxx_std_17)
   target_compile_definitions(pika_midi_script_tests PRIVATE
     PIKA_MIDI_EXAMPLE_PATH="${CMAKE_CURRENT_SOURCE_DIR}/examples/four_bar_loop.py"
@@ -96,12 +114,22 @@ if(LOGO_MIDI_BUILD_TESTS)
   add_test(NAME pika_midi_script_tests COMMAND pika_midi_script_tests)
 endif()
 
+if(LOGO_MIDI_BUILD_BENCHMARKS)
+  add_executable(pika_midi_script_benchmarks tests/script_benchmarks.cpp)
+  target_link_libraries(pika_midi_script_benchmarks PRIVATE
+    pika_music_runtime
+    pika_audio_runtime
+  )
+  target_compile_features(pika_midi_script_benchmarks PRIVATE cxx_std_17)
+endif()
+
 if(LOGO_MIDI_BUILD_PIKA_VST3 AND COMMAND smtg_add_vst3plugin)
   smtg_add_vst3plugin(pylogo-groove-vst3
     resource/pika-midi.uidesc
     source/pika_controller.cpp
     source/pika_controller.hpp
     source/pika_entry.cpp
+    source/pika_editor_assistance.hpp
     source/pika_ids.hpp
     source/pika_processor.cpp
     source/pika_processor.hpp

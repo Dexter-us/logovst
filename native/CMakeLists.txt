@@ -7,6 +7,8 @@ option(LOGO_MIDI_BUILD_PIKA_VST3
   "Build the separate PikaPython MIDI instrument VST3" OFF)
 option(LOGO_MIDI_BUILD_PIKA_RUNTIME
   "Build and test the PikaPython music runtime without a VST3 SDK" OFF)
+option(LOGO_MIDI_BUILD_BENCHMARKS
+  "Build optional native performance benchmarks" OFF)
 set(VST3_SDK_ROOT "" CACHE PATH "Path to a local Steinberg VST3 SDK checkout")
 
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)

@@ -1,6 +1,7 @@
 #include "pika_music_runtime.hpp"
 
 #include "_math_binding.h"
+#include "_random_binding.h"
 #include "music_binding.h"
 #include "pika_binding.h"
 #include "pika_frontend.h"
@@ -10,6 +11,7 @@ extern "C" {
 }
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <exception>
@@ -447,161 +449,242 @@ std::string compileError(PikaStatus status, const PikaDiagnostic& diagnostic) {
 
 }  // namespace
 
-ScriptResult compileMusicScript(std::string_view source, double initial_tempo) {
-  ScriptResult output;
-  if (source.empty()) {
-    output.error = "The Python script is empty.";
-    return output;
-  }
-  if (source.size() > kMaximumSourceBytes) {
-    output.error = "The script is limited to 64 KiB.";
-    return output;
+struct PreparedMusicScript::Impl {
+  explicit Impl(std::string_view input, double tempo)
+      : source(input), source_view(source), initial_tempo(tempo) {
+    prepare();
   }
 
-  MusicContext music_context;
-  try {
-    music_context.engine.set_tempo(initial_tempo);
-  } catch (const std::exception& error) {
-    output.error = error.what();
-    return output;
-  }
-
-  PikaBindingModule math_module = *pika_binding_module__math();
-  PikaBindingModule module = *pika_binding_module_music();
-  module.context = &music_context;
-  const PikaBindingModule* modules[] = {&math_module, &module};
-  PikaBindingRegistry registry{};
-  PikaStatus status =
-      pika_binding_registry_initialize(&registry, modules, 2);
-  if (status != PIKA_STATUS_OK) {
-    output.error = pika_status_name(status);
-    return output;
-  }
-  status = pika_binding_registry_register(&registry, &module);
-  if (status != PIKA_STATUS_OK) {
-    output.error = pika_status_name(status);
-    return output;
-  }
-  status = pika_binding_registry_register(&registry, &math_module);
-  if (status != PIKA_STATUS_OK) {
-    output.error = pika_status_name(status);
-    return output;
-  }
-
-  PikaFrontendConfig frontend_config{};
-  frontend_config.enabled =
-      PIKA_CAPABILITY_BINDING_DEFAULT |
-      (PIKA_CAPABILITY_OBJECT_CLASS & PIKA_CAPABILITY_PROVIDED);
-  frontend_config.bindings = &registry;
-  PikaDiagnostic diagnostic{};
-  PikaCompiledModule* compiled = nullptr;
-  PikaModuleProvider provider{loadScript, releaseScript, &source};
-  status = pika_module_graph_compile("__main__", &provider, &frontend_config,
-                                     &compiled, &diagnostic);
-  if (status != PIKA_STATUS_OK || compiled == nullptr) {
-    output.error = compileError(status, diagnostic);
+  ~Impl() {
     if (compiled != nullptr) {
       pika_compiled_module_destroy(compiled);
     }
-    return output;
   }
 
-  PikaProgramRequirements requirements{};
-  const PikaProgram* program = pika_compiled_module_program(compiled);
-  status = pika_program_storage_requirements(program, &requirements);
-  if (status != PIKA_STATUS_OK) {
-    output.error = pika_status_name(status);
-    pika_compiled_module_destroy(compiled);
-    return output;
-  }
-
-  std::vector<std::uint8_t> frames(requirements.frame_bytes);
-  std::vector<std::int64_t> values(requirements.value_count);
-  std::vector<PikaRuntimeValue> typed_values(requirements.typed_value_count);
-  std::vector<PikaObjectSlot> object_slots(requirements.object_slot_count);
-  std::vector<std::uint8_t> object_arena(requirements.object_bytes);
-  std::vector<PikaBindingValue> binding_values(
-      requirements.binding_value_count);
-  std::vector<PikaBindingObject> binding_objects(
-      requirements.binding_object_count);
-
-  PikaObjectStorage object_storage{};
-  PikaObjectStorage* object_storage_pointer = nullptr;
-  if (requirements.object_slot_count > 0) {
-    object_storage.slots = object_slots.data();
-    object_storage.capacity = requirements.object_slot_count;
-    object_storage.arena = object_arena.data();
-    object_storage.arena_capacity = requirements.object_bytes;
-    object_storage.slot_limit = requirements.object_slot_count;
-    object_storage.arena_limit =
-        std::min(requirements.object_bytes, kObjectArenaLimit);
-    object_storage_pointer = &object_storage;
-  }
-
-  PikaStorage storage{};
-  storage.frames = frames.data();
-  storage.frame_bytes = requirements.frame_bytes;
-  storage.values = values.data();
-  storage.value_capacity = requirements.value_count;
-  storage.typed_values = typed_values.data();
-  storage.typed_value_capacity = requirements.typed_value_count;
-  storage.objects = object_storage_pointer;
-  storage.instruction_limit = kInstructionLimit;
-
-  PikaBindingStorage binding_storage{};
-  PikaBindingStorage* binding_storage_pointer = nullptr;
-  if (requirements.binding_value_count > 0 ||
-      requirements.binding_object_count > 0) {
-    binding_storage.values = binding_values.data();
-    binding_storage.value_capacity = requirements.binding_value_count;
-    binding_storage.objects = binding_objects.data();
-    binding_storage.object_capacity = requirements.binding_object_count;
-    binding_storage_pointer = &binding_storage;
-  }
-
-  const PikaArguments arguments{nullptr, 0};
-  PikaResult result{};
-  PikaMetrics metrics{};
-  status = pika_program_execute_bound(
-      program, &arguments, &storage, binding_storage_pointer, nullptr,
-      &result, &metrics);
-  output.instruction_count = metrics.instruction_count;
-  if (status != PIKA_STATUS_OK) {
-    if (!music_context.callback_error.empty()) {
-      output.error = music_context.callback_error;
-    } else if (metrics.instruction_count > kInstructionLimit) {
-      output.error = "Script exceeded the 1,000,000 instruction safety limit.";
-    } else {
-      output.error = pika_status_name(status);
+  void prepare() {
+    if (source.empty()) {
+      error = "The Python script is empty.";
+      return;
     }
-  } else {
-    music_context.engine.sort_events();
-    const double cycle_beats = music_context.engine.beat_position();
-    if (!music_context.engine.events().empty() &&
-        cycle_beats < kMinimumCycleBeats) {
-      output.error = "A repeating loop with MIDI events must be at least "
-                     "1/64 beat long.";
-    } else if (cycle_beats > kMaximumCycleBeats) {
-      output.error = "The loop exceeds the 100,000 beat safety limit.";
-    } else if (music_context.engine.events().size() > kMaximumMidiEvents) {
-      output.error = "Script generated more than 8,192 MIDI events.";
+    if (source.size() > kMaximumSourceBytes) {
+      error = "The script is limited to 64 KiB.";
+      return;
+    }
+    try {
+      music_context.engine.set_tempo(initial_tempo);
+    } catch (const std::exception& exception) {
+      error = exception.what();
+      return;
+    }
+
+    math_module = *pika_binding_module__math();
+    random_module = *pika_binding_module__random();
+    music_module = *pika_binding_module_music();
+    music_module.context = &music_context;
+    modules = {&math_module, &music_module, &random_module};
+
+    PikaStatus status =
+        pika_binding_registry_initialize(&registry, modules.data(),
+                                         static_cast<std::uint16_t>(modules.size()));
+    if (status == PIKA_STATUS_OK) {
+      status = pika_binding_registry_register(&registry, &music_module);
+    }
+    if (status == PIKA_STATUS_OK) {
+      status = pika_binding_registry_register(&registry, &math_module);
+    }
+    if (status == PIKA_STATUS_OK) {
+      status = pika_binding_registry_register(&registry, &random_module);
+    }
+    if (status != PIKA_STATUS_OK) {
+      error = pika_status_name(status);
+      return;
+    }
+
+    PikaFrontendConfig frontend_config{};
+    frontend_config.enabled =
+        PIKA_CAPABILITY_BINDING_DEFAULT |
+        (PIKA_CAPABILITY_OBJECT_CLASS & PIKA_CAPABILITY_PROVIDED);
+    frontend_config.bindings = &registry;
+    PikaDiagnostic diagnostic{};
+    PikaModuleProvider provider{loadScript, releaseScript, &source_view};
+    status = pika_module_graph_compile("__main__", &provider, &frontend_config,
+                                       &compiled, &diagnostic);
+    if (status != PIKA_STATUS_OK || compiled == nullptr) {
+      error = compileError(status, diagnostic);
+      return;
+    }
+
+    status = pika_program_storage_requirements(
+        pika_compiled_module_program(compiled), &requirements);
+    if (status != PIKA_STATUS_OK) {
+      error = pika_status_name(status);
+      pika_compiled_module_destroy(compiled);
+      compiled = nullptr;
+      return;
+    }
+
+    frames.resize(requirements.frame_bytes);
+    values.resize(requirements.value_count);
+    typed_values.resize(requirements.typed_value_count);
+    object_slots.resize(requirements.object_slot_count);
+    object_arena.resize(requirements.object_bytes);
+    binding_values.resize(requirements.binding_value_count);
+    binding_objects.resize(requirements.binding_object_count);
+  }
+
+  ScriptResult execute() {
+    ScriptResult output;
+    if (compiled == nullptr) {
+      output.error = error.empty() ? "The prepared script is unavailable."
+                                   : error;
+      return output;
+    }
+
+    music_context.engine = logo_midi::MusicEngine{};
+    music_context.waits.clear();
+    music_context.callback_error.clear();
+    try {
+      music_context.engine.set_tempo(initial_tempo);
+    } catch (const std::exception& exception) {
+      output.error = exception.what();
+      return output;
+    }
+
+    PikaObjectStorage object_storage{};
+    PikaObjectStorage* object_storage_pointer = nullptr;
+    if (requirements.object_slot_count > 0) {
+      object_storage.slots = object_slots.data();
+      object_storage.capacity = requirements.object_slot_count;
+      object_storage.arena = object_arena.data();
+      object_storage.arena_capacity = requirements.object_bytes;
+      object_storage.slot_limit = requirements.object_slot_count;
+      object_storage.arena_limit =
+          std::min(requirements.object_bytes, kObjectArenaLimit);
+      object_storage_pointer = &object_storage;
+    }
+
+    PikaStorage storage{};
+    storage.frames = frames.data();
+    storage.frame_bytes = requirements.frame_bytes;
+    storage.values = values.data();
+    storage.value_capacity = requirements.value_count;
+    storage.typed_values = typed_values.data();
+    storage.typed_value_capacity = requirements.typed_value_count;
+    storage.objects = object_storage_pointer;
+    storage.instruction_limit = kInstructionLimit;
+
+    PikaBindingStorage binding_storage{};
+    PikaBindingStorage* binding_storage_pointer = nullptr;
+    if (requirements.binding_value_count > 0 ||
+        requirements.binding_object_count > 0) {
+      binding_storage.values = binding_values.data();
+      binding_storage.value_capacity = requirements.binding_value_count;
+      binding_storage.objects = binding_objects.data();
+      binding_storage.object_capacity = requirements.binding_object_count;
+      binding_storage_pointer = &binding_storage;
+    }
+
+    const PikaArguments arguments{nullptr, 0};
+    PikaResult result{};
+    PikaMetrics metrics{};
+    const PikaStatus status = pika_program_execute_bound(
+        pika_compiled_module_program(compiled), &arguments, &storage,
+        binding_storage_pointer, nullptr, &result, &metrics);
+    output.instruction_count = metrics.instruction_count;
+    if (status != PIKA_STATUS_OK) {
+      if (!music_context.callback_error.empty()) {
+        output.error = music_context.callback_error;
+      } else if (metrics.instruction_count > kInstructionLimit) {
+        output.error = "Script exceeded the 1,000,000 instruction safety limit.";
+      } else {
+        output.error = pika_status_name(status);
+      }
     } else {
-      try {
-        output.plan.events = music_context.engine.events();
-        output.plan.tempo_changes = music_context.engine.tempo_changes();
-        output.plan.cycle_beats = cycle_beats;
-        buildClockSegments(music_context, cycle_beats, output.plan);
-        output.succeeded = true;
-      } catch (const std::exception& error) {
-        output.error = error.what();
+      music_context.engine.sort_events();
+      const double cycle_beats = music_context.engine.beat_position();
+      if (!music_context.engine.events().empty() &&
+          cycle_beats < kMinimumCycleBeats) {
+        output.error = "A repeating loop with MIDI events must be at least "
+                       "1/64 beat long.";
+      } else if (cycle_beats > kMaximumCycleBeats) {
+        output.error = "The loop exceeds the 100,000 beat safety limit.";
+      } else if (music_context.engine.events().size() > kMaximumMidiEvents) {
+        output.error = "Script generated more than 8,192 MIDI events.";
+      } else {
+        try {
+          output.plan.events = music_context.engine.events();
+          output.plan.tempo_changes = music_context.engine.tempo_changes();
+          output.plan.cycle_beats = cycle_beats;
+          buildClockSegments(music_context, cycle_beats, output.plan);
+          output.succeeded = true;
+        } catch (const std::exception& exception) {
+          output.error = exception.what();
+        }
       }
     }
+    if (object_storage_pointer != nullptr) {
+      pika_object_storage_release(object_storage_pointer);
+    }
+    return output;
   }
-  if (object_storage_pointer != nullptr) {
-    pika_object_storage_release(object_storage_pointer);
+
+  std::string source;
+  std::string_view source_view;
+  double initial_tempo = 120.0;
+  MusicContext music_context;
+  PikaBindingModule math_module{};
+  PikaBindingModule music_module{};
+  PikaBindingModule random_module{};
+  std::array<const PikaBindingModule*, 3> modules{};
+  PikaBindingRegistry registry{};
+  PikaCompiledModule* compiled = nullptr;
+  PikaProgramRequirements requirements{};
+  std::vector<std::uint8_t> frames;
+  std::vector<std::int64_t> values;
+  std::vector<PikaRuntimeValue> typed_values;
+  std::vector<PikaObjectSlot> object_slots;
+  std::vector<std::uint8_t> object_arena;
+  std::vector<PikaBindingValue> binding_values;
+  std::vector<PikaBindingObject> binding_objects;
+  std::string error;
+};
+
+PreparedMusicScript::PreparedMusicScript(std::string_view source,
+                                         double initial_tempo)
+    : impl_(std::make_unique<Impl>(source, initial_tempo)) {}
+
+PreparedMusicScript::~PreparedMusicScript() = default;
+PreparedMusicScript::PreparedMusicScript(PreparedMusicScript&&) noexcept =
+    default;
+PreparedMusicScript& PreparedMusicScript::operator=(
+    PreparedMusicScript&&) noexcept = default;
+
+bool PreparedMusicScript::is_valid() const noexcept {
+  return impl_ != nullptr && impl_->compiled != nullptr;
+}
+
+const std::string& PreparedMusicScript::error() const noexcept {
+  static const std::string moved_error = "The prepared script was moved.";
+  return impl_ == nullptr ? moved_error : impl_->error;
+}
+
+ScriptResult PreparedMusicScript::run() {
+  if (impl_ == nullptr) {
+    ScriptResult output;
+    output.error = error();
+    return output;
   }
-  pika_compiled_module_destroy(compiled);
-  return output;
+  return impl_->execute();
+}
+
+ScriptResult compileMusicScript(std::string_view source, double initial_tempo) {
+  PreparedMusicScript prepared(source, initial_tempo);
+  if (!prepared.is_valid()) {
+    ScriptResult output;
+    output.error = prepared.error();
+    return output;
+  }
+  return prepared.run();
 }
 
 std::vector<std::uint8_t> encodeMidiPlan(const MidiPlan& plan) {

@@ -3,6 +3,7 @@
 #include "logo_midi/music_engine.hpp"
 
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -32,6 +33,26 @@ struct ScriptResult {
   std::string error;
   std::uint64_t instruction_count = 0;
   bool succeeded = false;
+};
+
+class PreparedMusicScript final {
+ public:
+  explicit PreparedMusicScript(std::string_view source,
+                               double initial_tempo = 120.0);
+  ~PreparedMusicScript();
+
+  PreparedMusicScript(const PreparedMusicScript&) = delete;
+  PreparedMusicScript& operator=(const PreparedMusicScript&) = delete;
+  PreparedMusicScript(PreparedMusicScript&&) noexcept;
+  PreparedMusicScript& operator=(PreparedMusicScript&&) noexcept;
+
+  bool is_valid() const noexcept;
+  const std::string& error() const noexcept;
+  ScriptResult run();
+
+ private:
+  struct Impl;
+  std::unique_ptr<Impl> impl_;
 };
 
 ScriptResult compileMusicScript(std::string_view source,

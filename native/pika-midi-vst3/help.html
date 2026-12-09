@@ -351,6 +351,7 @@ music.wait(15)</code></pre>
         <ul>
           <li>Scripts are limited to 64 KiB, 1,000,000 runtime instructions, and 8,192 generated MIDI events.</li>
           <li>A note-producing loop must be at least 1/64 beat and cannot exceed 100,000 beats.</li>
+          <li>Scripts can use the <code>music</code>, <code>math</code>, and <code>random</code> modules, but cannot access files or network connections. Use the editor’s Load and Save buttons to open or save scripts.</li>
           <li>Run compiles the script before playback. Start the host transport to hear the repeated pattern.</li>
           <li>PyLogo Groove sends MIDI only. The DAW patch must route its output to an instrument and the channel must match.</li>
         </ul>
