@@ -21,8 +21,8 @@ double clampFinite(double value, double minimum, double maximum,
 }  // namespace
 
 bool PitchDelayDsp::prepare(double sample_rate) noexcept {
-  if (!std::isfinite(sample_rate) || sample_rate < 8000.0 ||
-      sample_rate > 384000.0) {
+  if (!std::isfinite(sample_rate) || sample_rate <= 0.0 ||
+      sample_rate > 2000000.0) {
     return false;
   }
 

@@ -148,6 +148,14 @@ void testBeatTimingUsesSelectedTempo() {
           "half a beat at 120 BPM should be 250 ms");
 }
 
+void testVstValidationSampleRates() {
+  PyShiftDelay::PitchDelayDsp dsp;
+  require(dsp.prepare(1234.568),
+          "the VST validator's low positive sample rate should be accepted");
+  require(dsp.prepare(1234567.8),
+          "the VST validator's high sample rate should be accepted");
+}
+
 void testPitchShifterRaisesSine() {
   constexpr double sample_rate = 48000.0;
   constexpr std::size_t frame_count = 48000;
@@ -200,6 +208,7 @@ int main() {
   testPythonMathAndLoopsCompile();
   testIndependentAndTapeTiming();
   testBeatTimingUsesSelectedTempo();
+  testVstValidationSampleRates();
   testPitchShifterRaisesSine();
   std::cout << "All PyShift Delay tests passed.\n";
   return EXIT_SUCCESS;
